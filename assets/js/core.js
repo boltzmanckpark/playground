@@ -1,5 +1,12 @@
 /* 바이럴 놀이터 — 공통 유틸 (외부 의존성 0) */
 
+export const CATEGORIES = {
+  all: { key: 'all', label: '전체', emoji: '🎡' },
+  record: { key: 'record', label: '기록·경쟁', emoji: '🔥' },
+  social: { key: 'social', label: '커플·친구', emoji: '💘' },
+  test: { key: 'test', label: '테스트·밈', emoji: '🎭' },
+};
+
 export const APPS = {
   receipt: {
     key: 'receipt',
@@ -11,6 +18,9 @@ export const APPS = {
     badge: 'HOT',
     accent: '#6EF3B6',
     tint: 'rgba(110,243,182,.14)',
+    category: 'test',
+    tags: ['#연말정산', '#팩폭', '#감열지'],
+    cta: '영수증 뽑기',
   },
   couple: {
     key: 'couple',
@@ -19,9 +29,12 @@ export const APPS = {
     short: '찐궁합 썸온도',
     desc: '초대 링크로 둘이 각자 답하면 진짜 답변을 1:1 비교해 궁합 산출.',
     path: '/couple/',
-    badge: 'NEW',
+    badge: 'HOT',
     accent: '#FF7BA9',
     tint: 'rgba(255,123,169,.14)',
+    category: 'social',
+    tags: ['#2인참여', '#초대링크', '#썸'],
+    cta: '궁합 보기',
   },
   personality: {
     key: 'personality',
@@ -33,6 +46,9 @@ export const APPS = {
     badge: 'HOT',
     accent: '#B49CFF',
     tint: 'rgba(180,156,255,.16)',
+    category: 'test',
+    tags: ['#12문항', '#8유형', '#찰떡궁합'],
+    cta: '테스트 시작',
   },
   brainrot: {
     key: 'brainrot',
@@ -44,8 +60,136 @@ export const APPS = {
     badge: 'NEW',
     accent: '#FFC542',
     tint: 'rgba(255,197,66,.16)',
+    category: 'test',
+    tags: ['#뇌구조', '#전생직업', '#행운템'],
+    cta: '밈 만들기',
+  },
+  reaction: {
+    key: 'reaction',
+    emoji: '⚡',
+    title: '반응속도 챌린지',
+    short: '5라운드 반응속도',
+    desc: '5라운드 평균 ms로 내 반응속도 등급 확인. 부정출발 감지, 상위 %까지.',
+    path: '/reaction/',
+    badge: 'NEW',
+    accent: '#6CC8FF',
+    tint: 'rgba(108,200,255,.16)',
+    category: 'record',
+    tags: ['#5라운드', '#ms', '#상위%'],
+    cta: '측정하기',
+    unit: 'ms',
+    metric: 'lower',
+    metricLabel: '평균 반응속도',
+  },
+  color: {
+    key: 'color',
+    emoji: '🎨',
+    title: '절대 색감 테스트',
+    short: '60초 색감 테스트',
+    desc: '쿠쿠쿠베 방식 60초 타임어택. 판이 커지고 색 차이는 줄어듭니다.',
+    path: '/color/',
+    badge: 'NEW',
+    accent: '#FF6BD6',
+    tint: 'rgba(255,107,214,.16)',
+    category: 'record',
+    tags: ['#60초', '#타임어택', '#눈나이'],
+    cta: '색감 측정',
+    unit: '단계',
+    metric: 'higher',
+    metricLabel: '클리어 단계',
+  },
+  stopwatch: {
+    key: 'stopwatch',
+    emoji: '⏱️',
+    title: '눈 감고 10.00초',
+    short: '10초 감각 챌린지',
+    desc: '3초 뒤 타이머가 사라집니다. 감으로 5.00초·10.00초를 맞춰 보세요.',
+    path: '/stopwatch/',
+    badge: 'NEW',
+    accent: '#6EF3B6',
+    tint: 'rgba(110,243,182,.16)',
+    category: 'record',
+    tags: ['#0.01초', '#블라인드', '#3회'],
+    cta: '10초 맞추기',
+    unit: 'ms',
+    metric: 'lower',
+    metricLabel: '오차',
+  },
+  memory: {
+    key: 'memory',
+    emoji: '🧠',
+    title: '순간 기억력 넘버',
+    short: '숫자 기억력 챌린지',
+    desc: '자릿수가 늘어나는 숫자를 외워 입력. 두뇌 나이와 상위 %까지.',
+    path: '/memory/',
+    badge: 'NEW',
+    accent: '#B49CFF',
+    tint: 'rgba(180,156,255,.16)',
+    category: 'record',
+    tags: ['#자릿수', '#두뇌나이', '#상위%'],
+    cta: '기억력 측정',
+    unit: '자리',
+    metric: 'higher',
+    metricLabel: '기억한 자릿수',
+  },
+  luck: {
+    key: 'luck',
+    emoji: '🍀',
+    title: '광기 운빨 연승전',
+    short: '운빨 연승 도전',
+    desc: '가위바위보 연승에 도전. 3연승은 상위 12%, 10연승은 0.1%의 세계.',
+    path: '/luck/',
+    badge: 'NEW',
+    accent: '#FFC542',
+    tint: 'rgba(255,197,66,.16)',
+    category: 'record',
+    tags: ['#연승', '#1/2^N', '#명예의전당'],
+    cta: '연승 도전',
+    unit: '연승',
+    metric: 'higher',
+    metricLabel: '최고 연승',
+  },
+  quiz: {
+    key: 'quiz',
+    emoji: '📝',
+    title: '나를 맞춰봐! 찐친 모의고사',
+    short: '찐친 모의고사',
+    desc: '내가 8문제 정답을 만들면 친구가 풀고 채점. 오답 팩폭 리포트까지.',
+    path: '/quiz/',
+    badge: 'NEW',
+    accent: '#FF9F45',
+    tint: 'rgba(255,159,69,.16)',
+    category: 'social',
+    tags: ['#출제', '#채점', '#성적표'],
+    cta: '모의고사 만들기',
+    unit: '점',
+    metric: 'higher',
+    metricLabel: '찐친 점수',
+  },
+  balance: {
+    key: 'balance',
+    emoji: '⚖️',
+    title: '극한 밸런스 게임',
+    short: '극한 밸런스',
+    desc: '매콤한 10문항으로 성향 분석. 친구와 일치율 배틀까지.',
+    path: '/balance/',
+    badge: 'NEW',
+    accent: '#C0F06B',
+    tint: 'rgba(192,240,107,.16)',
+    category: 'social',
+    tags: ['#10문항', '#성향분석', '#일치율'],
+    cta: '밸런스 시작',
+    unit: '%',
+    metric: 'higher',
+    metricLabel: '친구 일치율',
   },
 };
+
+export const APP_ORDER = [
+  'reaction', 'color', 'stopwatch', 'memory', 'luck',
+  'couple', 'quiz', 'balance',
+  'receipt', 'personality', 'brainrot',
+];
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -85,6 +229,40 @@ export function mulberry32(seed) {
 }
 export function pick(arr, rand) {
   return arr[Math.floor(rand() * arr.length) % arr.length];
+}
+
+/* ---------- 내 최고 기록 (localStorage) ---------- */
+const BEST_KEY = 'vp:best:v1';
+export function getAllBests() {
+  try {
+    const o = JSON.parse(localStorage.getItem(BEST_KEY) || '{}');
+    return o && typeof o === 'object' ? o : {};
+  } catch (e) {
+    return {};
+  }
+}
+export function getBest(key) {
+  return getAllBests()[key] || null;
+}
+/** 기존 최고 기록보다 좋을 때만 저장. 항상 최신 best를 돌려준다. */
+export function saveBest(key, data) {
+  const map = getAllBests();
+  const prev = map[key];
+  const lowerBetter = APPS[key] && APPS[key].metric === 'lower';
+  const better =
+    !prev ||
+    typeof prev.score !== 'number' ||
+    (lowerBetter ? data.score < prev.score : data.score > prev.score);
+  if (better) {
+    map[key] = { score: data.score, label: data.label, sub: data.sub || '', at: Date.now() };
+    try {
+      localStorage.setItem(BEST_KEY, JSON.stringify(map));
+    } catch (e) {
+      /* 저장 실패해도 앱은 계속 */
+    }
+    return { ...map[key], isNew: true };
+  }
+  return { ...prev, isNew: false };
 }
 
 /* ---------- 최근 결과 보관함 ---------- */

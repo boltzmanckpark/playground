@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>극한 밸런스 게임 · 10문항 성향 & 일치율 | 바이럴 놀이터</title>
+<meta name="description" content="매콤한 10문항 밸런스 게임. 내 성향 분석과 함께 친구와의 답 일치율을 배틀로 겨룹니다." />
+<meta name="theme-color" content="#0f0821" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23C0F06B'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle'%3E%E2%9A%96%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/assets/css/base.css" />
+<link rel="stylesheet" href="/assets/css/game.css" />
+</head>
+<body>
+<div class="topbar">
+  <div class="shell topbar__in">
+    <a class="backlink" id="vp-back" href="/">← 놀이터</a>
+    <a class="brand" href="/"><span class="brand__mark" aria-hidden="true">✨</span>바이럴 놀이터</a>
+    <nav class="topnav" aria-label="빠른 전환">
+      <a href="/">🏠 전체</a>
+      <a href="/couple/">💘 궁합</a>
+      <a href="/quiz/">📝 모의고사</a>
+      <a href="/balance/" class="is-active">⚖️ 밸런스</a>
+    </nav>
+  </div>
+</div>
+
+<main class="page shell shell--narrow">
+  <header class="apphead">
+    <span class="apphead__eyebrow">⚖️ 11 · 커플·친구</span>
+    <h1>극한 밸런스 게임</h1>
+    <p>정답이 없는 10문항. 내 선택으로 성향을 뽑고, 친구와 답이 몇 % 일치하는지 배틀합니다.</p>
+  </header>
+
+  <div id="challengeBanner" class="challenge-banner hidden"></div>
+
+  <!-- 01 시작 -->
+  <section id="introView" class="stack">
+    <div class="panel">
+      <label class="field" for="playerName">
+        <span class="field__label">카드에 넣을 이름 (선택)</span>
+        <input id="playerName" class="input" type="text" maxlength="10" placeholder="예: 하늘" autocomplete="nickname" />
+      </label>
+      <button class="btn btn--primary btn--lg btn--block" id="startBtn" type="button">⚖️ 10문항 시작</button>
+      <p class="note" style="margin:10px 0 0">정답은 없습니다. 지금 끌리는 쪽을 누르세요. 10문항이면 1분.</p>
+    </div>
+    <div class="panel">
+      <h2 class="panel__title">이렇게 이어집니다</h2>
+      <p class="panel__desc">내 답으로 초대 링크를 만들면 친구가 10문항에 답하고 <b>일치율</b>이 나옵니다. 친구가 그 일치율로 다른 친구에게 도전장을 보내면 배틀이 됩니다.</p>
+    </div>
+  </section>
+
+  <!-- 02 문항 -->
+  <section id="quizView" class="hidden">
+    <div class="quiz-top" style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+      <button class="btn btn--sm btn--ghost" id="quizBack" type="button">← 이전</button>
+      <span class="muted" style="font-size:12.5px;font-weight:800" id="quizWho">내 선택</span>
+      <span class="muted" style="margin-left:auto;font-size:12.5px;font-weight:800" id="quizCount">1 / 10</span>
+    </div>
+    <div class="progress">
+      <div class="progress__bar"><div class="progress__fill" id="quizFill"></div></div>
+      <span class="progress__label" id="quizPct">10%</span>
+    </div>
+    <div class="arena" style="padding:18px">
+      <div style="width:100%">
+        <span class="arena__label" id="qNo">Q1</span>
+        <h2 class="balance-q__title" id="qText" style="margin:10px 0 16px"></h2>
+        <div class="balance-q" id="qOpts"></div>
+        <p class="balance-vs" style="margin-top:12px">VS</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 초대 -->
+  <section id="inviteView" class="hidden">
+    <div class="resulthead">
+      <span class="resulthead__label">내 밸런스 답변 완료</span>
+      <div class="resulthead__value" style="font-size:clamp(28px,8vw,40px)">10문항</div>
+      <span class="resulthead__grade" id="inviteTendency">-</span>
+      <p class="resulthead__line">링크를 보내면 친구가 답하고, 두 사람의 일치율이 나옵니다.</p>
+    </div>
+    <div class="panel">
+      <div class="sharepanel">
+        <input class="input" id="inviteUrl" type="text" readonly aria-label="초대 링크" />
+        <div class="btn-row">
+          <button class="btn btn--primary" id="copyInvite" type="button">🔗 일치율 초대 링크 복사</button>
+          <button class="btn" id="resultBtn" type="button">📊 내 성향 결과 보기</button>
+        </div>
+      </div>
+      <p class="note" style="margin-top:10px">친구가 답을 마치면 친구 쪽에 일치율과 다른 항목이 표시됩니다.</p>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn--ghost" id="remakeBtn" type="button">다시 고르기</button>
+      <a class="btn btn--ghost" href="/quiz/">📝 모의고사로</a>
+    </div>
+  </section>
+
+  <!-- 04 결과 -->
+  <section id="resultView" class="hidden">
+    <div class="resulthead">
+      <span class="resulthead__label" id="resultLabel">내 밸런스 성향</span>
+      <div class="resulthead__value" id="matchValue">0<small>%</small></div>
+      <span class="resulthead__grade" id="tendencyValue">-</span>
+      <p class="resulthead__line" id="tendencyLine">-</p>
+    </div>
+    <div class="statrow">
+      <div class="stat"><span class="stat__k">같은 답</span><span class="stat__v" id="sameValue">-</span></div>
+      <div class="stat"><span class="stat__k">다른 답</span><span class="stat__v" id="diffValue">-</span></div>
+    </div>
+
+    <div id="verdictBox" class="hidden"></div>
+
+    <div class="panel" style="margin-top:12px">
+      <h2 class="panel__title">문항별 비교</h2>
+      <p class="panel__desc" id="compareDesc">두 사람의 선택을 그대로 맞붙였습니다.</p>
+      <ul class="report" id="compareList"></ul>
+    </div>
+
+    <div class="result-actions">
+      <button class="btn btn--primary btn--lg" id="savePng" type="button">🖼 일치율 카드 PNG 저장</button>
+      <button class="btn btn--lg" id="retryBtn" type="button">🔁 다시 하기</button>
+    </div>
+
+    <div class="panel" style="margin-top:12px">
+      <h2 class="panel__title">친구에게 도전장</h2>
+      <p class="panel__desc">같은 시험지로 친구가 도전합니다. 내 일치율을 넘으면 WIN, 못 넘으면 LOSE.</p>
+      <div class="sharepanel">
+        <input class="input" id="challengeUrl" type="text" readonly aria-label="도전장 링크" />
+        <div class="btn-row">
+          <button class="btn btn--primary" id="copyChallenge" type="button">🔗 도전장 링크 복사</button>
+          <button class="btn" id="shareAgain" type="button">📋 링크 다시 보기</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-top:12px">
+      <a class="btn btn--ghost" href="/couple/">💘 찐궁합으로</a>
+      <a class="btn btn--ghost" href="/">다른 콘텐츠 보기</a>
+    </div>
+  </section>
+
+  <footer class="foot"><span>⚖️ <b>극한 밸런스 게임</b></span><span>답변은 서버에 저장되지 않습니다 · 재미로만 봐 주세요</span></footer>
+</main>
+
+<script type="module" src="/balance/app.js"></script>
+</body>
+</html>

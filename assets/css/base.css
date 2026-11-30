@@ -891,11 +891,11 @@ textarea.input {
   .hero__art {
     display: block;
     position: relative;
-    height: 330px;
+    height: 340px;
   }
   .mini {
     position: absolute;
-    width: 224px;
+    width: 214px;
     padding: 15px 16px 14px;
     border-radius: 20px;
     border: 1px solid var(--line);
@@ -919,18 +919,18 @@ textarea.input {
     color: var(--muted);
   }
   .mini--1 {
-    top: 2px;
-    transform: rotate(-6deg);
-    left: 4%;
+    top: 0;
+    transform: rotate(-4deg);
+    left: 0;
     border-color: rgba(255, 123, 169, 0.42);
   }
   .mini--1 b {
     color: #ffb9cf;
   }
   .mini--2 {
-    top: 84px;
-    transform: rotate(5deg);
-    right: 2%;
+    top: 12px;
+    transform: rotate(3.5deg);
+    right: 0;
     border-color: rgba(110, 243, 182, 0.34);
   }
   .mini--2 b {
@@ -938,18 +938,18 @@ textarea.input {
     font-size: 22px;
   }
   .mini--3 {
-    bottom: 6px;
+    bottom: 0;
     transform: rotate(3deg);
-    left: 12%;
+    left: 4%;
     border-color: rgba(255, 197, 66, 0.34);
   }
   .mini--3 b {
     color: var(--amber);
   }
   .mini--4 {
-    bottom: 44px;
-    transform: rotate(-4deg);
-    right: 6%;
+    bottom: 10px;
+    transform: rotate(-3deg);
+    right: 2%;
     border-color: rgba(180, 156, 255, 0.38);
   }
   .mini--4 b {

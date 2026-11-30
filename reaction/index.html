@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>반응속도 챌린지 · 5라운드 평균 | 바이럴 놀이터</title>
+<meta name="description" content="5라운드 평균 반응속도(ms)로 내 등급과 상위 %를 확인하고, 친구 기록에 도전장을 보내세요. 부정출발 감지." />
+<meta name="theme-color" content="#0f0821" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236CC8FF'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/assets/css/base.css" />
+<link rel="stylesheet" href="/assets/css/game.css" />
+</head>
+<body>
+<div class="topbar">
+  <div class="shell topbar__in">
+    <a class="backlink" id="vp-back" href="/">← 놀이터</a>
+    <a class="brand" href="/"><span class="brand__mark" aria-hidden="true">✨</span>바이럴 놀이터</a>
+    <nav class="topnav" aria-label="빠른 전환">
+      <a href="/">🏠 전체</a>
+      <a href="/reaction/" class="is-active">⚡ 반응</a>
+      <a href="/color/">🎨 색감</a>
+      <a href="/stopwatch/">⏱️ 10초</a>
+      <a href="/memory/">🧠 기억</a>
+      <a href="/luck/">🍀 운빨</a>
+    </nav>
+  </div>
+</div>
+
+<main class="page shell shell--narrow">
+  <header class="apphead">
+    <span class="apphead__eyebrow">⚡ 05 · 기록·경쟁</span>
+    <h1>반응속도 챌린지</h1>
+    <p>화면이 초록색으로 바뀌는 순간 클릭. 5라운드 평균으로 내 등급과 상위 %를 뽑고, 친구 기록에 도전장을 보냅니다.</p>
+  </header>
+
+  <div id="challengeBanner" class="challenge-banner hidden"></div>
+
+  <!-- 01 시작 -->
+  <section id="introView" class="stack">
+    <div class="panel">
+      <label class="field" for="playerName">
+        <span class="field__label">카드에 넣을 이름 (선택)</span>
+        <input id="playerName" class="input" type="text" maxlength="10" placeholder="예: 하늘" autocomplete="nickname" />
+      </label>
+      <button class="btn btn--primary btn--lg btn--block" id="startBtn" type="button">⚡ 5라운드 측정 시작</button>
+      <p class="note" style="margin:10px 0 0">초록색이 뜨기 전에 누르면 <b>부정출발</b>로 그 라운드가 무효 처리됩니다.</p>
+    </div>
+    <div class="panel">
+      <h2 class="panel__title">기록 기준</h2>
+      <ul class="ms-list" id="guideList">
+        <li><span>186ms 이하</span><b>신의 손가락</b></li>
+        <li><span>~230ms</span><b>번개손</b></li>
+        <li><span>~264ms</span><b>게이머</b></li>
+        <li><span>~308ms</span><b>평균</b></li>
+        <li><span>309ms 이상</span><b>느긋한 영혼</b></li>
+      </ul>
+      <p class="note" style="margin:10px 0 0">참고: Human Benchmark 8,100만 회 기록의 중앙값은 273ms입니다. 기기·모니터 지연은 어디까지나 재미용 보정 없이 그대로 반영됩니다.</p>
+    </div>
+  </section>
+
+  <!-- 02 플레이 -->
+  <section id="playView" class="hidden">
+    <div class="progress">
+      <div class="progress__bar"><div class="progress__fill" id="playFill"></div></div>
+      <span class="progress__label" id="playCount">1 / 5</span>
+    </div>
+    <div class="arena arena--tall" id="arena" role="button" tabindex="0" aria-label="반응 속도 측정 무대">
+      <div>
+        <span class="arena__label" id="arenaLabel">준비</span>
+        <p class="arena__big" id="arenaBig">—</p>
+        <p class="arena__hint" id="arenaHint">초록색이 되면 바로 누르세요</p>
+      </div>
+    </div>
+    <div class="rounds" id="roundDots"></div>
+    <p class="note center" style="margin-top:10px" id="foulNote">부정출발 0회</p>
+  </section>
+
+  <!-- 03 결과 -->
+  <section id="resultView" class="hidden">
+    <div class="resulthead">
+      <span class="resulthead__label">5라운드 평균 반응속도</span>
+      <div class="resulthead__value" id="avgValue">0<small>ms</small></div>
+      <span class="resulthead__grade" id="gradeValue">-</span>
+      <p class="resulthead__line" id="topLine">-</p>
+    </div>
+    <div class="statrow statrow--3">
+      <div class="stat"><span class="stat__k">최고 라운드</span><span class="stat__v" id="bestMs">-</span></div>
+      <div class="stat"><span class="stat__k">최저 라운드</span><span class="stat__v" id="worstMs">-</span></div>
+      <div class="stat"><span class="stat__k">부정출발</span><span class="stat__v" id="foulsValue">0</span></div>
+    </div>
+    <ul class="ms-list" id="roundList" style="margin-top:12px"></ul>
+
+    <div id="verdictBox" class="hidden"></div>
+
+    <div class="result-actions">
+      <button class="btn btn--primary btn--lg" id="savePng" type="button">🖼 승패 카드 PNG 저장</button>
+      <button class="btn btn--lg" id="retryBtn" type="button">🔁 다시 도전</button>
+    </div>
+
+    <div class="panel" style="margin-top:12px">
+      <h2 class="panel__title">친구에게 도전장 보내기</h2>
+      <p class="panel__desc">이 링크를 받은 친구는 내 기록을 보고 같은 5라운드에 도전합니다. 끝나면 WIN/LOSE가 갈립니다.</p>
+      <div class="sharepanel">
+        <input class="input" id="challengeUrl" type="text" readonly aria-label="도전장 링크" />
+        <div class="btn-row">
+          <button class="btn btn--primary" id="copyChallenge" type="button">🔗 도전장 링크 복사</button>
+          <button class="btn" id="shareAgain" type="button">📋 링크 다시 보기</button>
+        </div>
+      </div>
+      <p class="challenge-hint" style="margin-top:10px">상대가 이기면 “WIN”, 지면 “LOSE”. 승패 카드를 단톡방에 올리면 다음 도전자가 붙습니다.</p>
+    </div>
+
+    <div class="btn-row" style="margin-top:12px">
+      <a class="btn btn--ghost" href="/color/">🎨 색감 테스트로</a>
+      <a class="btn btn--ghost" href="/">다른 콘텐츠 보기</a>
+    </div>
+  </section>
+
+  <footer class="foot"><span>⚡ <b>반응속도 챌린지</b></span><span>기록은 이 브라우저에만 저장됩니다 · 재미로만 봐 주세요</span></footer>
+</main>
+
+<script type="module" src="/reaction/app.js"></script>
+</body>
+</html>

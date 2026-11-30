@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>절대 색감 테스트 · 60초 타임어택 | 바이럴 놀이터</title>
+<meta name="description" content="쿠쿠쿠베 방식 60초 색감 테스트. 판이 커지고 색 차이는 줄어듭니다. 내 눈 나이와 상위 %를 확인하고 친구에게 도전장을 보내세요." />
+<meta name="theme-color" content="#0f0821" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FF6BD6'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle'%3E%F0%9F%8E%A8%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/assets/css/base.css" />
+<link rel="stylesheet" href="/assets/css/game.css" />
+</head>
+<body>
+<div class="topbar">
+  <div class="shell topbar__in">
+    <a class="backlink" id="vp-back" href="/">← 놀이터</a>
+    <a class="brand" href="/"><span class="brand__mark" aria-hidden="true">✨</span>바이럴 놀이터</a>
+    <nav class="topnav" aria-label="빠른 전환">
+      <a href="/">🏠 전체</a>
+      <a href="/reaction/">⚡ 반응</a>
+      <a href="/color/" class="is-active">🎨 색감</a>
+      <a href="/stopwatch/">⏱️ 10초</a>
+      <a href="/memory/">🧠 기억</a>
+      <a href="/luck/">🍀 운빨</a>
+    </nav>
+  </div>
+</div>
+
+<main class="page shell shell--narrow">
+  <header class="apphead">
+    <span class="apphead__eyebrow">🎨 06 · 기록·경쟁</span>
+    <h1>절대 색감 테스트</h1>
+    <p>같은 색 타일 사이에 하나만 살짝 다른 색. 60초 동안 찾아낸 단계로 내 눈 나이와 색감 등급이 나옵니다.</p>
+  </header>
+
+  <div id="challengeBanner" class="challenge-banner hidden"></div>
+
+  <!-- 01 시작 -->
+  <section id="introView" class="stack">
+    <div class="panel">
+      <label class="field" for="playerName">
+        <span class="field__label">카드에 넣을 이름 (선택)</span>
+        <input id="playerName" class="input" type="text" maxlength="10" placeholder="예: 하늘" autocomplete="nickname" />
+      </label>
+      <button class="btn btn--primary btn--lg btn--block" id="startBtn" type="button">🎨 60초 색감 측정 시작</button>
+      <p class="note" style="margin:10px 0 0">판은 2×2에서 시작해 8×8까지 커지고, 색 차이는 단계마다 12%씩 줄어듭니다. 잘못 누르면 3초가 깎입니다.</p>
+    </div>
+    <div class="panel">
+      <h2 class="panel__title">쿠쿠쿠베 기준 점수</h2>
+      <ul class="ms-list">
+        <li><span>31단계 이상</span><b>매의 눈</b></li>
+        <li><span>21~30단계</span><b>정상</b></li>
+        <li><span>15~20단계</span><b>평균보다 낮음</b></li>
+        <li><span>11~14단계</span><b>조금 흐림</b></li>
+        <li><span>10단계 이하</span><b>안과 가세요</b></li>
+      </ul>
+      <p class="note" style="margin:10px 0 0">화면 밝기·야간 모드에 따라 결과가 달라집니다. 재미용이며 색각 검사가 아닙니다.</p>
+    </div>
+  </section>
+
+  <!-- 02 플레이 -->
+  <section id="playView" class="hidden">
+    <div class="statrow statrow--3" style="margin:0 0 12px">
+      <div class="stat"><span class="stat__k">남은 시간</span><span class="stat__v" id="timeValue">60.0<small>초</small></span></div>
+      <div class="stat"><span class="stat__k">클리어</span><span class="stat__v" id="scoreValue">0<small>단계</small></span></div>
+      <div class="stat"><span class="stat__k">실수</span><span class="stat__v" id="missValue">0</span></div>
+    </div>
+    <div class="colorwrap">
+      <div class="colorgrid" id="colorGrid" role="group" aria-label="다른 색 타일 찾기"></div>
+      <p class="arena__hint" id="colorHint">다른 색 타일 하나를 누르세요</p>
+    </div>
+    <div class="btn-row" style="margin-top:14px">
+      <button class="btn btn--ghost" id="finishBtn" type="button">여기서 마치고 결과 보기</button>
+    </div>
+  </section>
+
+  <!-- 03 결과 -->
+  <section id="resultView" class="hidden">
+    <div class="resulthead">
+      <span class="resulthead__label">60초 클리어 단계</span>
+      <div class="resulthead__value" id="finalScore">0<small>단계</small></div>
+      <span class="resulthead__grade" id="finalGrade">-</span>
+      <p class="resulthead__line" id="finalLine">-</p>
+    </div>
+    <div class="statrow statrow--3">
+      <div class="stat"><span class="stat__k">눈 나이</span><span class="stat__v" id="eyeAge">-</span></div>
+      <div class="stat"><span class="stat__k">가장 미세한 색차</span><span class="stat__v" id="minDiff">-</span></div>
+      <div class="stat"><span class="stat__k">실수</span><span class="stat__v" id="finalMiss">0</span></div>
+    </div>
+
+    <div id="verdictBox" class="hidden"></div>
+
+    <div class="result-actions">
+      <button class="btn btn--primary btn--lg" id="savePng" type="button">🖼 승패 카드 PNG 저장</button>
+      <button class="btn btn--lg" id="retryBtn" type="button">🔁 다시 도전</button>
+    </div>
+
+    <div class="panel" style="margin-top:12px">
+      <h2 class="panel__title">친구 눈에 도전장</h2>
+      <p class="panel__desc">같은 60초 룰로 붙어 봅니다. 친구가 내 단계를 넘으면 WIN, 못 넘으면 LOSE.</p>
+      <div class="sharepanel">
+        <input class="input" id="challengeUrl" type="text" readonly aria-label="도전장 링크" />
+        <div class="btn-row">
+          <button class="btn btn--primary" id="copyChallenge" type="button">🔗 도전장 링크 복사</button>
+          <button class="btn" id="shareAgain" type="button">📋 링크 다시 보기</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-top:12px">
+      <a class="btn btn--ghost" href="/reaction/">⚡ 반응속도로</a>
+      <a class="btn btn--ghost" href="/">다른 콘텐츠 보기</a>
+    </div>
+  </section>
+
+  <footer class="foot"><span>🎨 <b>절대 색감 테스트</b></span><span>기록은 이 브라우저에만 저장됩니다 · 재미로만 봐 주세요</span></footer>
+</main>
+
+<script type="module" src="/color/app.js"></script>
+</body>
+</html>

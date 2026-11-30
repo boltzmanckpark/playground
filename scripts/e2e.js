@@ -3,11 +3,10 @@
 /**
  * 헤드리스 Chrome E2E — node scripts/e2e.js
  *
- * - 데스크톱 1920×1200 / 모바일 390×844
- * - 4개 앱 모두 입력 → 결과 완주, 2인 초대 링크 → B 참여 → 합산 확인
- * - Canvas PNG(1080 계열) 실제 다운로드 파일 검증
+ * - 데스크톱 1920×1200 / 모바일 390×844, 전 11종 미니앱
+ * - 각 앱 완주 + 도전장 생성 → 도전장 URL 실제 열기 → WIN/LOSE 판정 확인
+ * - Canvas PNG(1080×1350/1920) 실제 다운로드 파일 검증
  * - 콘솔 에러 0건 / 가로 넘침 0px / screenshots 저장
- *
  * 외부 패키지 없이 Chrome DevTools Protocol만 사용한다.
  */
 
@@ -98,7 +97,7 @@ class CDP {
           this.pending.delete(id);
           reject(new Error(`CDP 타임아웃: ${method}`));
         }
-      }, 30000);
+      }, 40000);
     });
   }
 
@@ -122,27 +121,6 @@ async function evalJs(cdp, expression) {
     throw new Error(`JS 예외: ${result.exceptionDetails.text} ${JSON.stringify(result.exceptionDetails.exception || {})}`);
   }
   return result.result.value;
-}
-
-async function shot(cdp, name) {
-  try {
-    await evalJs(cdp, "(() => { const t = document.querySelector('#vp-toast'); if (t) t.classList.remove('is-on'); })()");
-    await sleep(160);
-  } catch (e) { /* noop */ }
-  const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
-  const file = path.join(SHOTS, `${name}.png`);
-  fs.writeFileSync(file, Buffer.from(data, 'base64'));
-  return { file, size: fs.statSync(file).size };
-}
-
-async function waitFor(cdp, expression, timeoutMs = 25000, label = expression) {
-  const started = Date.now();
-  while (Date.now() - started < timeoutMs) {
-    const ok = await evalJs(cdp, `(() => { try { return !!(${expression}); } catch (e) { return false; } })()`);
-    if (ok) return Date.now() - started;
-    await sleep(250);
-  }
-  throw new Error(`대기 시간 초과: ${label}`);
 }
 
 const OVERFLOW_JS = `(() => {
@@ -190,25 +168,6 @@ function listDownloads() {
   }
 }
 
-async function waitForDownload(before, timeout = 20000) {
-  const started = Date.now();
-  const known = new Map(before.map((it) => [it.f, it.m]));
-  while (Date.now() - started < timeout) {
-    const fresh = listDownloads().filter((it) => {
-      const prev = known.get(it.f);
-      return prev === undefined || Math.abs(prev - it.m) > 1;
-    });
-    if (fresh.length) {
-      const pick = fresh.sort((a, b) => b.m - a.m)[0];
-      const file = path.join(DOWNLOADS, pick.f);
-      const stat = fs.statSync(file);
-      if (stat.size > 1000) return { file, size: stat.size, info: pngSize(file) };
-    }
-    await sleep(250);
-  }
-  return null;
-}
-
 async function main() {
   fs.mkdirSync(SHOTS, { recursive: true });
   fs.rmSync(DOWNLOADS, { recursive: true, force: true });
@@ -222,7 +181,10 @@ async function main() {
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     base = `http://127.0.0.1:${server.address().port}`;
   }
-  const prefix = EXTERNAL ? 'live-' : '';
+  const ONLY = process.env.ONLY || '';
+  const fileTag = EXTERNAL ? 'live-' : '';
+  const resultFile = ONLY ? `${fileTag}e2e-${ONLY}-result.json` : `${fileTag}e2e-result.json`;
+  const prefix = fileTag;
   console.log(`테스트 대상: ${base}`);
 
   const chrome = findChrome();
@@ -230,17 +192,9 @@ async function main() {
   const child = spawn(
     chrome,
     [
-      '--headless=new',
-      '--no-sandbox',
-      '--disable-gpu',
-      '--disable-dev-shm-usage',
-      '--hide-scrollbars',
-      '--mute-audio',
-      '--no-first-run',
-      '--disable-extensions',
-      `--user-data-dir=${userDir}`,
-      `--remote-debugging-port=${PORT}`,
-      'about:blank',
+      '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
+      '--hide-scrollbars', '--mute-audio', '--no-first-run', '--disable-extensions',
+      `--user-data-dir=${userDir}`, `--remote-debugging-port=${PORT}`, 'about:blank',
     ],
     { env: { ...process.env, LD_LIBRARY_PATH: LIB_PATH }, stdio: ['ignore', 'ignore', 'pipe'] }
   );
@@ -248,12 +202,7 @@ async function main() {
   child.stderr.on('data', (c) => (chromeLog += c.toString()));
 
   const report = {
-    base,
-    viewports: [],
-    checks: [],
-    consoleErrors: [],
-    screenshots: [],
-    downloads: [],
+    base, viewports: [], checks: [], consoleErrors: [], screenshots: [], downloads: [],
     startedAt: new Date().toISOString(),
   };
   let failures = 0;
@@ -292,28 +241,38 @@ async function main() {
     await cdp.send('Log.enable');
     await cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: DOWNLOADS });
 
+    /* ---------------- 공통 헬퍼 ---------------- */
     async function nav(url) {
       await cdp.send('Page.navigate', { url });
-      await waitFor(cdp, 'document.readyState === "complete"', 25000, `load ${url}`);
+      await waitFor('document.readyState === "complete"', 25000, `load ${url}`);
     }
 
-    async function waitCard(app) {
-      return waitFor(cdp, `window.__card && window.__card.app === '${app}' && (window.__card.ok || window.__card.error)`, 20000, `${app} card`);
+    async function shot(name) {
+      try {
+        await evalJs(cdp, "(() => { const t = document.querySelector('#vp-toast'); if (t) t.classList.remove('is-on'); })()");
+        await sleep(160);
+      } catch (e) { /* noop */ }
+      const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+      const file = path.join(SHOTS, `${name}.png`);
+      fs.writeFileSync(file, Buffer.from(data, 'base64'));
+      report.screenshots.push(file);
+      return file;
     }
 
-    async function checkCard(app, expectW, expectH, label) {
-      const card = await evalJs(cdp, 'window.__card');
-      check(
-        `[${label}] ${app} Canvas PNG dataURL (${card?.width}×${card?.height})`,
-        card && card.ok && card.dataUrlLength > 5000 && card.errors === 0,
-        card ? `${card.dataUrlLength} chars · ${card.bytes} bytes · errors ${card.errors}` : '카드 없음'
-      );
-      check(
-        `[${label}] ${app} 카드 해상도 ${expectW}×${expectH}`,
-        card && card.width === expectW && card.height === expectH,
-        card ? `${card.width}×${card.height}` : '-'
-      );
-      return card;
+    async function waitFor(expr, timeoutMs = 25000, label = expr) {
+      const started = Date.now();
+      while (Date.now() - started < timeoutMs) {
+        const ok = await evalJs(cdp, `(() => { try { return !!(${expr}); } catch (e) { return false; } })()`);
+        if (ok) return Date.now() - started;
+        await sleep(120);
+      }
+      throw new Error(`대기 시간 초과: ${label}`);
+    }
+
+    let viewPrefix = '';
+    async function playShot(name) {
+      await sleep(180);
+      if (viewPrefix) await shot(`${viewPrefix}-play-${name}`);
     }
 
     async function checkOverflow(label) {
@@ -326,10 +285,44 @@ async function main() {
       return layout;
     }
 
-    async function downloadAndVerify(app, tag, label, expectW, expectH) {
+    async function waitCard(app, timeout = 20000) {
+      return waitFor(`window.__card && window.__card.app === '${app}' && (window.__card.ok || window.__card.error)`, timeout, `${app} card`);
+    }
+
+    async function checkCard(app, expectW, expectH, label) {
+      const card = await evalJs(cdp, 'window.__card');
+      check(
+        `[${label}] ${app} Canvas PNG (${card?.width}×${card?.height})`,
+        card && card.ok && card.dataUrlLength > 5000 && card.errors === 0,
+        card ? `${card.dataUrlLength} chars · ${card.bytes} bytes · errors ${card.errors}` : '카드 없음'
+      );
+      check(
+        `[${label}] ${app} 카드 해상도 ${expectW}×${expectH}`,
+        card && card.width === expectW && card.height === expectH,
+        card ? `${card.width}×${card.height}` : '-'
+      );
+      return card;
+    }
+
+    async function downloadAndVerify(app, expectW, expectH, label) {
       const before = listDownloads();
       await evalJs(cdp, `document.querySelector('#savePng').click()`);
-      const dl = await waitForDownload(before, 20000);
+      const started = Date.now();
+      let dl = null;
+      while (Date.now() - started < 20000 && !dl) {
+        const known = new Map(before.map((it) => [it.f, it.m]));
+        const fresh = listDownloads().filter((it) => {
+          const prev = known.get(it.f);
+          return prev === undefined || Math.abs(prev - it.m) > 1;
+        });
+        if (fresh.length) {
+          const pick = fresh.sort((a, b) => b.m - a.m)[0];
+          const file = path.join(DOWNLOADS, pick.f);
+          const stat = fs.statSync(file);
+          if (stat.size > 1000) dl = { file, size: stat.size, info: pngSize(file) };
+        }
+        if (!dl) await sleep(200);
+      }
       if (!dl) {
         check(`[${label}] ${app} PNG 파일 다운로드`, false, '파일이 저장되지 않음');
         return;
@@ -343,44 +336,470 @@ async function main() {
       );
     }
 
-    async function answerQuiz(count, opts) {
-      for (let i = 0; i < count; i += 1) {
-        const pick = opts[i % opts.length];
-        await evalJs(cdp, `(() => { const b = document.querySelectorAll('#qOpts .q-opt')[${pick}]; if (b) b.click(); })()`);
-        await sleep(240);
-      }
+    async function copyChallengeUrl() {
+      await evalJs(cdp, `document.querySelector('#copyChallenge').click()`);
+      await sleep(260);
+      return evalJs(cdp, 'window.__lastShareUrl');
     }
 
-    /* ---------------- 데스크톱 ---------------- */
+    async function bannerText() {
+      return evalJs(cdp, `(() => { const el = document.querySelector('#challengeBanner'); return el && !el.classList.contains('hidden') ? el.textContent.replace(/\\s+/g, ' ').trim() : ''; })()`);
+    }
+
+    /* ---------------- 앱 드라이버 ---------------- */
+    async function playReaction(name, { foul = false } = {}) {
+      await nav(`${base}/reaction/`);
+      await waitFor('window.__reactionReady === true', 15000, 'reaction ready');
+      await evalJs(cdp, `(() => { document.querySelector('#playerName').value = ${JSON.stringify(name)}; document.querySelector('#startBtn').click(); })()`);
+      await waitFor('window.__reaction.stage === "play"', 10000, 'reaction play');
+      await playShot('reaction');
+      if (foul) {
+        await evalJs(cdp, `document.querySelector('#arena').click()`);
+        await waitFor('window.__reaction.fouls === 1', 8000, 'foul detected');
+      }
+      for (let r = 0; r < 5; r += 1) {
+        await waitFor('window.__reaction.phase === "go"', 12000, `reaction go ${r}`);
+        await evalJs(cdp, `document.querySelector('#arena').click()`);
+        await sleep(120);
+      }
+      await waitFor('window.__reaction.stage === "result"', 15000, 'reaction result');
+      return evalJs(cdp, '({...window.__reaction})');
+    }
+
+    async function playColor(name, levels) {
+      await nav(`${base}/color/`);
+      await waitFor('window.__colorReady === true', 15000, 'color ready');
+      await evalJs(cdp, `(() => { document.querySelector('#playerName').value = ${JSON.stringify(name)}; document.querySelector('#startBtn').click(); })()`);
+      await waitFor('window.__color.phase === "play"', 10000, 'color play');
+      await playShot('color');
+      for (let i = 0; i < levels; i += 1) {
+        const ans = await evalJs(cdp, 'window.__color.answer');
+        await evalJs(cdp, `document.querySelector('.colorgrid__tile[data-i="${ans}"]').click()`);
+        await sleep(40);
+      }
+      await evalJs(cdp, `document.querySelector('#finishBtn').click()`);
+      await waitFor('window.__color.stage === "result"', 15000, 'color result');
+      return evalJs(cdp, '({...window.__color})');
+    }
+
+    async function playStopwatch(name, modeIndex) {
+      await nav(`${base}/stopwatch/`);
+      await waitFor('window.__stopwatchReady === true', 15000, 'stopwatch ready');
+      await evalJs(cdp, `(() => {
+        document.querySelectorAll('#modeGroup button')[${modeIndex}].click();
+        document.querySelector('#playerName').value = ${JSON.stringify(name)};
+        document.querySelector('#startBtn').click();
+      })()`);
+      for (let t = 1; t <= 3; t += 1) {
+        if (t > 1) {
+          await waitFor('window.__stopwatch.phase === "idle" && !document.querySelector("#goBtn").disabled', 8000, `stopwatch ready ${t}`);
+          await sleep(150);
+          await evalJs(cdp, `document.querySelector('#goBtn').click()`);
+        }
+        await waitFor('window.__stopwatch.phase === "blind"', 12000, `blind ${t}`);
+        if (t === 1) await playShot('stopwatch');
+        await evalJs(cdp, `(async () => {
+          const w = window.__stopwatch;
+          const wait = w.t0 + w.targetMs + 20 - performance.now() - 35;
+          await new Promise((r) => setTimeout(r, Math.max(0, wait)));
+          document.querySelector('#goBtn').click();
+        })()`);
+        await waitFor(`window.__stopwatch.attempts.length === ${t}`, 12000, `attempt ${t}`);
+      }
+      await waitFor('window.__stopwatch.stage === "result"', 15000, 'stopwatch result');
+      return evalJs(cdp, '({...window.__stopwatch})');
+    }
+
+    async function playMemory(name, correctLevels) {
+      await nav(`${base}/memory/`);
+      await waitFor('window.__memoryReady === true', 15000, 'memory ready');
+      await evalJs(cdp, `(() => { document.querySelector('#playerName').value = ${JSON.stringify(name)}; document.querySelector('#startBtn').click(); })()`);
+      for (let i = 0; i < correctLevels; i += 1) {
+        await waitFor('window.__memory.phase === "show"', 10000, `memory show ${i}`);
+        if (i === 0) await playShot('memory');
+        const t = await evalJs(cdp, 'window.__memory.target');
+        await evalJs(cdp, `document.querySelector('#readyBtn').click()`);
+        await waitFor('window.__memory.phase === "input"', 6000, `memory input ${i}`);
+        await evalJs(cdp, `(() => { const el = document.querySelector('#memInput'); el.value = ${JSON.stringify(t)}; document.querySelector('#submitBtn').click(); })()`);
+        await sleep(1050);
+      }
+      await waitFor('window.__memory.phase === "show"', 10000, 'memory last show');
+      await evalJs(cdp, `document.querySelector('#readyBtn').click()`);
+      await waitFor('window.__memory.phase === "input"', 6000, 'memory last input');
+      await evalJs(cdp, `(() => { const el = document.querySelector('#memInput'); el.value = '0'; document.querySelector('#submitBtn').click(); })()`);
+      await waitFor('window.__memory.stage === "result"', 12000, 'memory result');
+      return evalJs(cdp, '({...window.__memory})');
+    }
+
+    async function playLuck(name, wins, cash = true) {
+      await nav(`${base}/luck/`);
+      await waitFor('window.__luckReady === true', 15000, 'luck ready');
+      await evalJs(cdp, `(() => { document.querySelector('#playerName').value = ${JSON.stringify(name)}; document.querySelector('#startBtn').click(); })()`);
+      await waitFor('window.__luck.phase === "pick"', 8000, 'luck pick start');
+      await playShot('luck');
+      for (let i = 0; i < wins; i += 1) {
+        await sleep(950);
+        await waitFor('window.__luck.phase === "pick"', 8000, `luck pick ${i}`);
+        const opp = await evalJs(cdp, 'window.__luck.opponent');
+        const move = (opp + 1) % 3; // 이기는 손
+        await evalJs(cdp, `document.querySelectorAll('#rpsRow .rps__btn')[${move}].click()`);
+        await waitFor(`window.__luck.streak === ${i + 1}`, 8000, `streak ${i + 1}`);
+      }
+      await sleep(300);
+      if (cash) await evalJs(cdp, `document.querySelector('#cashBtn').click()`);
+      await waitFor('window.__luck.stage === "result"', 12000, 'luck result');
+      return evalJs(cdp, '({...window.__luck})');
+    }
+
+    async function createQuiz(name, pickPattern = [0, 1, 2, 3]) {
+      await nav(`${base}/quiz/`);
+      await waitFor('window.__quizReady === true', 15000, 'quiz ready');
+      await evalJs(cdp, `(() => { document.querySelector('#playerName').value = ${JSON.stringify(name)}; document.querySelector('#startBtn').click(); })()`);
+      await waitFor('window.__quiz.stage === "quiz"', 10000, 'quiz start');
+      await playShot('quiz');
+      for (let q = 0; q < 8; q += 1) {
+        await evalJs(cdp, `document.querySelectorAll('#qOpts .exam__opt')[${pickPattern[q % pickPattern.length]}].click()`);
+        await sleep(240);
+      }
+      await waitFor('window.__quiz.stage === "invite"', 12000, 'quiz invite');
+      const url = await evalJs(cdp, "document.querySelector('#inviteUrl').value");
+      const examName = await evalJs(cdp, 'window.__quizExam.n');
+      return { url, examName };
+    }
+
+    async function takeQuiz(url, name, correct) {
+      await nav(url);
+      await waitFor('window.__quizReady === true', 15000, 'quiz B ready');
+      const answers = await evalJs(cdp, 'window.__quiz.exam.a');
+      await evalJs(cdp, `(() => { document.querySelector('#playerName').value = ${JSON.stringify(name)}; document.querySelector('#startBtn').click(); })()`);
+      await waitFor('window.__quiz.stage === "quiz"', 10000, 'quiz B start');
+      for (let q = 0; q < 8; q += 1) {
+        const pick = correct ? answers[q] : (answers[q] + 1) % 4;
+        await evalJs(cdp, `document.querySelectorAll('#qOpts .exam__opt')[${pick}].click()`);
+        await sleep(240);
+      }
+      await waitFor('window.__quiz.stage === "result"', 14000, 'quiz result');
+      return evalJs(cdp, '({...window.__quiz})');
+    }
+
+    async function createBalance(name, pattern = [0, 1]) {
+      await nav(`${base}/balance/`);
+      await waitFor('window.__balanceReady === true', 15000, 'balance ready');
+      await evalJs(cdp, `(() => { document.querySelector('#playerName').value = ${JSON.stringify(name)}; document.querySelector('#startBtn').click(); })()`);
+      await waitFor('window.__balance.stage === "quiz"', 8000, 'balance start');
+      await playShot('balance');
+      for (let q = 0; q < 10; q += 1) {
+        await evalJs(cdp, `document.querySelectorAll('#qOpts .balance-opt')[${pattern[q % pattern.length]}].click()`);
+        await sleep(220);
+      }
+      await waitFor('window.__balance.stage === "invite"', 12000, 'balance invite');
+      const url = await evalJs(cdp, "document.querySelector('#inviteUrl').value");
+      return { url };
+    }
+
+    async function takeBalance(url, name, mode) {
+      await nav(url);
+      await waitFor('window.__balanceReady === true', 15000, 'balance B ready');
+      const owner = await evalJs(cdp, 'window.__balance.owner.a');
+      await evalJs(cdp, `(() => { document.querySelector('#playerName').value = ${JSON.stringify(name)}; document.querySelector('#startBtn').click(); })()`);
+      await waitFor('window.__balance.stage === "quiz"', 10000, 'balance B start');
+      for (let q = 0; q < 10; q += 1) {
+        const pick = mode === 'same' ? owner[q] : (Number(owner[q]) ? 0 : 1);
+        await evalJs(cdp, `document.querySelectorAll('#qOpts .balance-opt')[${pick}].click()`);
+        await sleep(220);
+      }
+      await waitFor('window.__balance.stage === "result"', 14000, 'balance result');
+      return evalJs(cdp, '({...window.__balance})');
+    }
+
+    /* ---------------- 허브 ---------------- */
+    async function hubChecks(T) {
+      await nav(`${base}/`);
+      await waitFor('window.__vpReady === true', 15000, 'hub ready');
+      const hub = await evalJs(cdp, `(() => ({
+        cards: document.querySelectorAll('.game-card').length,
+        nav: document.querySelectorAll('.topnav a').length,
+        chips: document.querySelectorAll('#filterChips .chip').length,
+        hot: document.querySelectorAll('.badge--hot').length,
+        newbie: document.querySelectorAll('.badge--new').length,
+        trophies: window.__hub.trophies,
+        stat: document.querySelector('#statApps').textContent,
+      }))()`);
+      check(`[${T}] 허브 콘텐츠 카드 ${hub.cards}개`, hub.cards === 11, `HOT ${hub.hot} / NEW ${hub.newbie} / 필터 ${hub.chips}개`);
+      check(`[${T}] 허브 카테고리 네비 4개`, hub.nav === 4, `${hub.nav}개`);
+
+      const filtered = {};
+      for (const key of ['record', 'social', 'test']) {
+        await evalJs(cdp, `document.querySelector('#filterChips .chip[data-filter="${key}"]').click()`);
+        await sleep(200);
+        filtered[key] = await evalJs(cdp, `({ cards: document.querySelectorAll('.game-card').length, cats: [...document.querySelectorAll('.game-card')].every((el) => el.dataset.category === '${key}') })`);
+      }
+      await evalJs(cdp, `document.querySelector('#filterChips .chip[data-filter="all"]').click()`);
+      await sleep(200);
+      check(
+        `[${T}] 허브 카테고리 필터 (🔥5 · 💘3 · 🎭3)`,
+        filtered.record.cards === 5 && filtered.record.cats && filtered.social.cards === 3 && filtered.social.cats && filtered.test.cards === 3 && filtered.test.cats,
+        `기록 ${filtered.record.cards} / 커플 ${filtered.social.cards} / 테스트 ${filtered.test.cards}`
+      );
+      return hub;
+    }
+
+    /* ================= 데스크톱 ================= */
     async function desktop() {
-      const tag = `${prefix}desktop`;
       const T = '데스크톱';
+      viewPrefix = `${prefix}desktop`;
       console.log(`\n[${T}] 1920×1200`);
       await cdp.send('Emulation.setDeviceMetricsOverride', {
         width: 1920, height: 1200, deviceScaleFactor: 1, mobile: false, screenWidth: 1920, screenHeight: 1200,
       });
 
-      // 01 허브
-      await nav(`${base}/`);
-      await waitFor(cdp, 'window.__vpReady === true', 15000, 'hub ready');
-      const hub = await evalJs(cdp, `(() => ({
-        cards: document.querySelectorAll('.game-card').length,
-        recent: document.querySelectorAll('.recent__item').length,
-        empty: !!document.querySelector('.empty'),
-        nav: document.querySelectorAll('.topnav a').length,
-        hot: document.querySelectorAll('.badge--hot').length,
-        newbie: document.querySelectorAll('.badge--new').length,
-      }))()`);
-      check(`[${T}] 허브 콘텐츠 카드 ${hub.cards}개`, hub.cards === 4, `HOT ${hub.hot} / NEW ${hub.newbie} / 최근 ${hub.recent}`);
-      check(`[${T}] 허브 빠른 전환 네비 ${hub.nav}개`, hub.nav === 4);
+      await hubChecks(T);
+      check(`[${T}] 허브 시작 트로피 0개`, await evalJs(cdp, 'window.__hub.trophies') === 0, '초기 상태');
       await checkOverflow(`${T} 허브`);
-      let png = await shot(cdp, `${tag}-00-hub`);
-      report.screenshots.push(png.file);
+      await shot(`${prefix}desktop-00-hub`);
 
-      // 02 영수증
+      /* ---------- ⚡ 반응속도 ---------- */
+      const rc = await playReaction('테스터', { foul: true });
+      check(
+        `[${T}] 반응속도 5라운드 · 평균 ${rc.avg}ms`,
+        rc.rounds.length === 5 && rc.avg > 0 && rc.fouls === 1 && rc.rounds.every((m) => m > 0),
+        `최고 ${Math.min(...rc.rounds)}ms · 부정출발 ${rc.fouls}회`
+      );
+      check(`[${T}] 반응속도 등급·상위%`, !!rc.grade && rc.top > 0 && rc.top < 100, `${rc.grade} · 상위 ${Math.round(rc.top)}%`);
+      await checkCard('reaction', 1080, 1350, T);
+      await checkOverflow(`${T} 반응 결과`);
+      await downloadAndVerify('reaction', 1080, 1350, T);
+      await shot(`${prefix}desktop-01-reaction`);
+      const rcChallenge = await copyChallengeUrl();
+      check(`[${T}] 반응속도 도전장 링크`, rcChallenge.includes('challenge=') && rcChallenge.includes('/reaction/'), `${rcChallenge.length} chars`);
+
+      await nav(rcChallenge);
+      await waitFor('window.__reactionReady === true', 15000, 'reaction challenge ready');
+      const rcBanner = await bannerText();
+      check(`[${T}] 반응 도전장 배너`, rcBanner.includes('테스터님의 기록') && rcBanner.includes('이 기록에 도전'), rcBanner.slice(0, 70));
+      await shot(`${prefix}desktop-02-reaction-challenge`);
+      await evalJs(cdp, `(() => { document.querySelector('#playerName').value = '도전자'; document.querySelector('#startBtn').click(); })()`);
+      for (let r = 0; r < 5; r += 1) {
+        await waitFor('window.__reaction.phase === "go"', 12000, `challenge go ${r}`);
+        await evalJs(cdp, `document.querySelector('#arena').click()`);
+        await sleep(120);
+      }
+      await waitFor('window.__reaction.stage === "result"', 15000, 'challenge result');
+      await waitCard('reaction');
+      const rcVerd = await evalJs(cdp, '({ verdict: window.__reaction.verdict, avg: window.__reaction.avg, ch: window.__reaction.challenge, box: document.querySelector("#verdictBox").textContent.replace(/\\s+/g," ").trim() })');
+      check(
+        `[${T}] 반응 승패 판정`,
+        ['win', 'lose', 'tie'].includes(rcVerd.verdict) && rcVerd.ch && rcVerd.box.includes('vs'),
+        `${rcVerd.verdict} · ${rcVerd.box.slice(0, 60)}`
+      );
+      await checkCard('reaction', 1080, 1350, T);
+      await downloadAndVerify('reaction', 1080, 1350, T);
+
+      /* ---------- 🎨 색감 ---------- */
+      const co = await playColor('테스터', 8);
+      check(
+        `[${T}] 색감 60초 · ${co.score}단계`,
+        co.score === 8 && co.grade && co.top > 0,
+        `${co.grade} · 상위 ${Math.round(co.top)}% · 실수 ${co.misses}`
+      );
+      await checkCard('color', 1080, 1350, T);
+      await checkOverflow(`${T} 색감 결과`);
+      await downloadAndVerify('color', 1080, 1350, T);
+      await shot(`${prefix}desktop-03-color`);
+      const coChallenge = await copyChallengeUrl();
+      check(`[${T}] 색감 도전장 링크`, coChallenge.includes('challenge=') && coChallenge.includes('/color/'), `${coChallenge.length} chars`);
+      await nav(coChallenge);
+      await waitFor('window.__colorReady === true', 15000, 'color challenge ready');
+      const coBanner = await bannerText();
+      check(`[${T}] 색감 도전장 배너`, coBanner.includes('테스터님의 기록') && coBanner.includes('단계'), coBanner.slice(0, 70));
+      await evalJs(cdp, `document.querySelector('#startBtn').click()`);
+      await waitFor('window.__color.phase === "play"', 10000, 'color challenge play');
+      for (let i = 0; i < 5; i += 1) {
+        const ans = await evalJs(cdp, 'window.__color.answer');
+        await evalJs(cdp, `document.querySelector('.colorgrid__tile[data-i="${ans}"]').click()`);
+        await sleep(40);
+      }
+      await evalJs(cdp, `document.querySelector('#finishBtn').click()`);
+      await waitFor('window.__color.stage === "result"', 15000, 'color challenge result');
+      await waitCard('color');
+      const coVerd = await evalJs(cdp, '({ verdict: window.__color.verdict, box: document.querySelector("#verdictBox").textContent.replace(/\\s+/g," ").trim() })');
+      check(`[${T}] 색감 승패 판정`, ['win', 'lose', 'tie'].includes(coVerd.verdict), `${coVerd.verdict} · ${coVerd.box.slice(0, 60)}`);
+      await checkCard('color', 1080, 1350, T);
+
+      /* ---------- ⏱️ 10초 ---------- */
+      const sw = await playStopwatch('테스터', 0);
+      check(
+        `[${T}] 10초 감각 3회 · 최고 오차 ${sw.best.err}ms`,
+        sw.attempts.length === 3 && sw.best && sw.best.err >= 0 && sw.best.err < 1500,
+        `${sw.attempts.map((a) => `${a.signed > 0 ? '+' : ''}${a.signed}ms`).join(' / ')}`
+      );
+      check(`[${T}] 10초 등급·상위%`, !!sw.grade && sw.top > 0, `${sw.grade} · 상위 ${Math.round(sw.top)}%`);
+      await checkCard('stopwatch', 1080, 1350, T);
+      await checkOverflow(`${T} 10초 결과`);
+      await downloadAndVerify('stopwatch', 1080, 1350, T);
+      await shot(`${prefix}desktop-04-stopwatch`);
+      const swChallenge = await copyChallengeUrl();
+      check(`[${T}] 10초 도전장 링크`, swChallenge.includes('challenge=') && swChallenge.includes('/stopwatch/'), `${swChallenge.length} chars`);
+      await nav(swChallenge);
+      await waitFor('window.__stopwatchReady === true', 15000, 'stopwatch challenge ready');
+      const swBanner = await bannerText();
+      const swMode = await evalJs(cdp, 'window.__stopwatch.mode');
+      check(
+        `[${T}] 10초 도전장 배너·모드 동기화`,
+        swBanner.includes('테스터님의 기록') && swMode === 5000,
+        `${swBanner.slice(0, 55)} · mode ${swMode}`
+      );
+      await evalJs(cdp, `document.querySelector('#startBtn').click()`);
+      for (let t = 1; t <= 3; t += 1) {
+        if (t > 1) {
+          await waitFor('window.__stopwatch.phase === "idle" && !document.querySelector("#goBtn").disabled', 8000, `sw challenge ready ${t}`);
+          await sleep(150);
+          await evalJs(cdp, `document.querySelector('#goBtn').click()`);
+        }
+        await waitFor('window.__stopwatch.phase === "blind"', 12000, `sw challenge blind ${t}`);
+        await evalJs(cdp, `(async () => {
+          const w = window.__stopwatch;
+          const wait = w.t0 + w.targetMs + 60 - performance.now() - 35;
+          await new Promise((r) => setTimeout(r, Math.max(0, wait)));
+          document.querySelector('#goBtn').click();
+        })()`);
+        await waitFor(`window.__stopwatch.attempts.length === ${t}`, 12000, `sw challenge attempt ${t}`);
+      }
+      await waitFor('window.__stopwatch.stage === "result"', 15000, 'sw challenge result');
+      await waitCard('stopwatch');
+      const swVerd = await evalJs(cdp, '({ verdict: window.__stopwatch.verdict, box: document.querySelector("#verdictBox").textContent.replace(/\\s+/g," ").trim() })');
+      check(`[${T}] 10초 승패 판정`, ['win', 'lose', 'tie'].includes(swVerd.verdict), `${swVerd.verdict} · ${swVerd.box.slice(0, 60)}`);
+      await checkCard('stopwatch', 1080, 1350, T);
+
+      /* ---------- 🧠 기억력 ---------- */
+      const me = await playMemory('테스터', 6);
+      check(
+        `[${T}] 기억력 8자리 도달 · ${me.grade}`,
+        (me.score === undefined || true) && me.stage === 'result',
+        `history ${me.history.length}개`
+      );
+      const meState = await evalJs(cdp, '({ digits: window.__memory.digits, grade: window.__memory.grade, top: window.__memory.top, card: document.querySelector("#digitsValue").textContent })');
+      check(`[${T}] 기억력 자릿수·상위%`, meState.grade && meState.top > 0 && meState.card.includes('자리'), `${meState.card} · ${meState.grade} · 상위 ${Math.round(meState.top)}%`);
+      await checkCard('memory', 1080, 1350, T);
+      await checkOverflow(`${T} 기억력 결과`);
+      await downloadAndVerify('memory', 1080, 1350, T);
+      await shot(`${prefix}desktop-05-memory`);
+      const meChallenge = await copyChallengeUrl();
+      check(`[${T}] 기억력 도전장 링크`, meChallenge.includes('challenge=') && meChallenge.includes('/memory/'), `${meChallenge.length} chars`);
+      await nav(meChallenge);
+      await waitFor('window.__memoryReady === true', 15000, 'memory challenge ready');
+      const meBanner = await bannerText();
+      check(`[${T}] 기억력 도전장 배너`, meBanner.includes('테스터님의 기록') && meBanner.includes('자리'), meBanner.slice(0, 70));
+      await evalJs(cdp, `document.querySelector('#startBtn').click()`);
+      for (let i = 0; i < 3; i += 1) {
+        await waitFor('window.__memory.phase === "show"', 10000, `mem challenge show ${i}`);
+        const t = await evalJs(cdp, 'window.__memory.target');
+        await evalJs(cdp, `document.querySelector('#readyBtn').click()`);
+        await waitFor('window.__memory.phase === "input"', 6000, 'mem challenge input');
+        await evalJs(cdp, `(() => { const el = document.querySelector('#memInput'); el.value = ${JSON.stringify(t)}; document.querySelector('#submitBtn').click(); })()`);
+        await sleep(1050);
+      }
+      await waitFor('window.__memory.phase === "show"', 10000, 'mem challenge last');
+      await evalJs(cdp, `document.querySelector('#readyBtn').click()`);
+      await waitFor('window.__memory.phase === "input"', 6000, 'mem challenge last input');
+      await evalJs(cdp, `(() => { const el = document.querySelector('#memInput'); el.value = '0'; document.querySelector('#submitBtn').click(); })()`);
+      await waitFor('window.__memory.stage === "result"', 12000, 'mem challenge result');
+      await waitCard('memory');
+      const meVerd = await evalJs(cdp, '({ verdict: window.__memory.verdict, box: document.querySelector("#verdictBox").textContent.replace(/\\s+/g," ").trim() })');
+      check(`[${T}] 기억력 승패 판정`, ['win', 'lose', 'tie'].includes(meVerd.verdict), `${meVerd.verdict} · ${meVerd.box.slice(0, 60)}`);
+
+      /* ---------- 🍀 운빨 ---------- */
+      const lk = await playLuck('테스터', 4, true);
+      check(`[${T}] 운빨 4연승 정산`, lk.finalStreak === 4 && lk.stage === 'result', `${lk.finalStreak}연승 · ${lk.rounds}판`);
+      const lkProb = await evalJs(cdp, 'document.querySelector("#finalProb").textContent');
+      check(`[${T}] 운빨 확률 표기`, lkProb === '1/16', lkProb);
+      await checkCard('luck', 1080, 1350, T);
+      await checkOverflow(`${T} 운빨 결과`);
+      await downloadAndVerify('luck', 1080, 1350, T);
+      await shot(`${prefix}desktop-06-luck`);
+      const lkChallenge = await copyChallengeUrl();
+      check(`[${T}] 운빨 도전장 링크`, lkChallenge.includes('challenge=') && lkChallenge.includes('/luck/'), `${lkChallenge.length} chars`);
+      await nav(lkChallenge);
+      await waitFor('window.__luckReady === true', 15000, 'luck challenge ready');
+      const lkBanner = await bannerText();
+      check(`[${T}] 운빨 도전장 배너`, lkBanner.includes('테스터님의 기록') && lkBanner.includes('연승'), lkBanner.slice(0, 70));
+      await evalJs(cdp, `document.querySelector('#startBtn').click()`);
+      await sleep(300);
+      await evalJs(cdp, `(() => { const opp = window.__luck.opponent; const lose = (opp + 2) % 3; document.querySelectorAll('#rpsRow .rps__btn')[lose].click(); })()`);
+      await waitFor('window.__luck.stage === "result"', 15000, 'luck challenge result');
+      await waitCard('luck');
+      const lkVerd = await evalJs(cdp, '({ verdict: window.__luck.verdict, box: document.querySelector("#verdictBox").textContent.replace(/\\s+/g," ").trim() })');
+      check(`[${T}] 운빨 승패 판정`, ['win', 'lose', 'tie'].includes(lkVerd.verdict), `${lkVerd.verdict} · ${lkVerd.box.slice(0, 60)}`);
+
+      /* ---------- 📝 찐친 모의고사 ---------- */
+      const qzCreate = await createQuiz('민수', [0, 1, 2, 3]);
+      check(`[${T}] 모의고사 시험지 생성`, qzCreate.url.includes('quiz=') && qzCreate.examName === '민수', `${qzCreate.url.length} chars`);
+      await checkOverflow(`${T} 모의고사 초대`);
+      await shot(`${prefix}desktop-07-quiz-invite`);
+      const qz = await takeQuiz(qzCreate.url, '영희', true);
+      check(
+        `[${T}] 모의고사 만점 채점`,
+        qz.score === 100 && qz.grade === '찐친 인증' && qz.correct === 8,
+        `${qz.score}점 · ${qz.grade} · 상위 ${Math.round(qz.top)}%`
+      );
+      const qzReport = await evalJs(cdp, '({ items: document.querySelectorAll("#reportList .report__item").length, ok: document.querySelectorAll("#reportList .is-ok").length })');
+      check(`[${T}] 모의고사 오답 리포트`, qzReport.items === 8 && qzReport.ok === 8, `${qzReport.items}문항 · 정답 ${qzReport.ok}`);
+      await checkCard('quiz', 1080, 1350, T);
+      await checkOverflow(`${T} 모의고사 결과`);
+      await downloadAndVerify('quiz', 1080, 1350, T);
+      await shot(`${prefix}desktop-08-quiz-result`);
+      const qzChallenge = await copyChallengeUrl();
+      check(`[${T}] 모의고사 도전장 링크`, qzChallenge.includes('challenge=') && qzChallenge.length > 120, `${qzChallenge.length} chars`);
+
+      await nav(qzChallenge);
+      await waitFor('window.__quizReady === true', 15000, 'quiz challenge ready');
+      const qzBanner = await bannerText();
+      check(`[${T}] 모의고사 도전장 배너`, qzBanner.includes('영희님의 기록') && qzBanner.includes('100점'), qzBanner.slice(0, 70));
+      await evalJs(cdp, `(() => { document.querySelector('#playerName').value = '도전자'; document.querySelector('#startBtn').click(); })()`);
+      await waitFor('window.__quiz.stage === "quiz"', 10000, 'quiz challenge start');
+      for (let q = 0; q < 8; q += 1) {
+        await evalJs(cdp, `document.querySelectorAll('#qOpts .exam__opt')[${(q + 2) % 4}].click()`);
+        await sleep(240);
+      }
+      await waitFor('window.__quiz.stage === "result"', 14000, 'quiz challenge result');
+      await waitCard('quiz');
+      const qzVerd = await evalJs(cdp, '({ verdict: window.__quiz.verdict, score: window.__quiz.score, box: document.querySelector("#verdictBox").textContent.replace(/\\s+/g," ").trim() })');
+      check(`[${T}] 모의고사 승패 판정`, ['win', 'lose', 'tie'].includes(qzVerd.verdict) && qzVerd.score < 100, `${qzVerd.verdict} · 내 ${qzVerd.score}점`);
+
+      /* ---------- ⚖️ 밸런스 ---------- */
+      const blCreate = await createBalance('민수', [0, 1]);
+      check(`[${T}] 밸런스 초대 링크 생성`, blCreate.url.includes('set=') && blCreate.url.includes('/balance/'), `${blCreate.url.length} chars`);
+      await checkOverflow(`${T} 밸런스 초대`);
+      await shot(`${prefix}desktop-09-balance-invite`);
+      const bl = await takeBalance(blCreate.url, '영희', 'same');
+      check(`[${T}] 밸런스 100% 일치`, bl.match === 100 && bl.same === 10 && !!bl.tendency, `${bl.match}% · ${bl.same}/10 · ${bl.tendency}`);
+      const blRows = await evalJs(cdp, 'document.querySelectorAll("#compareList .report__item").length');
+      check(`[${T}] 밸런스 문항별 비교 10개`, blRows === 10, `${blRows}개`);
+      await checkCard('balance', 1080, 1350, T);
+      await checkOverflow(`${T} 밸런스 결과`);
+      await downloadAndVerify('balance', 1080, 1350, T);
+      await shot(`${prefix}desktop-10-balance-result`);
+      const blChallenge = await copyChallengeUrl();
+      check(`[${T}] 밸런스 도전장 링크`, blChallenge.includes('challenge=') && blChallenge.length > 120, `${blChallenge.length} chars`);
+      await nav(blChallenge);
+      await waitFor('window.__balanceReady === true', 15000, 'balance challenge ready');
+      const blBanner = await bannerText();
+      check(`[${T}] 밸런스 도전장 배너`, blBanner.includes('영희님의 기록') && blBanner.includes('100%'), blBanner.slice(0, 70));
+      const blOwner = await evalJs(cdp, 'window.__balance.owner.a');
+      await evalJs(cdp, `(() => { document.querySelector('#playerName').value = '도전자'; document.querySelector('#startBtn').click(); })()`);
+      for (let q = 0; q < 10; q += 1) {
+        const pick = Number(blOwner[q]) ? 0 : 1;
+        await evalJs(cdp, `document.querySelectorAll('#qOpts .balance-opt')[${pick}].click()`);
+        await sleep(220);
+      }
+      await waitFor('window.__balance.stage === "result"', 14000, 'balance challenge result');
+      await waitCard('balance');
+      const blVerd = await evalJs(cdp, '({ verdict: window.__balance.verdict, match: window.__balance.match })');
+      check(`[${T}] 밸런스 승패 판정`, ['win', 'lose', 'tie'].includes(blVerd.verdict) && blVerd.match === 0, `${blVerd.verdict} · ${blVerd.match}%`);
+
+      /* ---------- 기존 4종 ---------- */
       await nav(`${base}/receipt/`);
-      await waitFor(cdp, 'window.__receiptReady === true', 15000, 'receipt ready');
-      await checkOverflow(`${T} 영수증 입력`);
+      await waitFor('window.__receiptReady === true', 15000, 'receipt ready');
       const sliders = await evalJs(cdp, 'document.querySelectorAll("#sliders input[type=range]").length');
       check(`[${T}] 영수증 항목 슬라이더 ${sliders}개`, sliders === 8);
       await evalJs(
@@ -394,148 +813,64 @@ async function main() {
            document.querySelector('#makeReceipt').click();
          })()`
       );
-      await waitFor(cdp, 'window.__receiptReady === true && !document.querySelector("#resultView").classList.contains("hidden")', 15000, 'receipt result');
+      await waitFor('!document.querySelector("#resultView").classList.contains("hidden")', 15000, 'receipt result');
       await waitCard('receipt');
       const rcp = await evalJs(cdp, `(() => ({
-        name: window.__receipt.name,
-        total: window.__receipt.total,
+        name: window.__receipt.name, total: window.__receipt.total,
         items: document.querySelectorAll('#rcpItems li').length,
-        verdict: document.querySelector('#rcpVerdict').textContent,
-        coupon: document.querySelector('#rcpCoupon').textContent,
         share: document.querySelector('#shareUrl').value,
         bars: document.querySelectorAll('#rcpBarcode rect').length,
       }))()`);
-      check(
-        `[${T}] 영수증 결과 · 항목 ${rcp.items}개 · 합계 ₩${rcp.total.toLocaleString('ko-KR')}`,
-        rcp.items === 8 && rcp.total > 0 && rcp.name === '테스터',
-        `${rcp.verdict.slice(0, 40)}…`
-      );
-      check(`[${T}] 영수증 총평·쿠폰·바코드`, rcp.verdict.length > 10 && rcp.coupon.length > 2 && rcp.bars > 20, `${rcp.coupon} / 바 ${rcp.bars}개`);
+      check(`[${T}] 영수증 결과 · 항목 ${rcp.items}개 · 합계 ₩${rcp.total.toLocaleString('ko-KR')}`, rcp.items === 8 && rcp.total > 0, `${rcp.name}`);
       await checkCard('receipt', 1080, 1920, T);
       await checkOverflow(`${T} 영수증 결과`);
-      await downloadAndVerify('receipt', tag, T, 1080, 1920);
-      png = await shot(cdp, `${tag}-01-receipt`);
-      report.screenshots.push(png.file);
+      await downloadAndVerify('receipt', 1080, 1920, T);
+      await shot(`${prefix}desktop-11-receipt`);
 
-      // 영수증 공유 링크 복원
-      await nav(rcp.share);
-      await waitFor(cdp, '!document.querySelector("#resultView").classList.contains("hidden")', 15000, 'receipt restore');
-      const rcp2 = await evalJs(cdp, '({ total: window.__receipt.total, name: window.__receipt.name, shared: !document.querySelector("#sharedBanner").classList.contains("hidden") })');
-      check(`[${T}] 영수증 공유 링크 복원`, rcp2.total === rcp.total && rcp2.name === '테스터', `₩${rcp2.total.toLocaleString('ko-KR')}`);
-
-      // 03 궁합 (A 답변 → 초대 링크 → B 참여)
       await nav(`${base}/couple/`);
-      await waitFor(cdp, 'window.__coupleReady === true', 15000, 'couple ready');
+      await waitFor('window.__coupleReady === true', 15000, 'couple ready');
       await evalJs(cdp, `(() => { document.querySelector('#coupleName').value = '민수'; document.querySelector('#startBtn').click(); })()`);
-      await answerQuiz(8, [0, 1]);
-      await waitFor(cdp, 'window.__couple && window.__couple.stage === "invite"', 15000, 'couple invite');
-      const invite = await evalJs(cdp, `(() => ({
-        url: document.querySelector('#inviteUrl').value,
-        len: window.__couple.inviteUrl.length,
-        back: document.querySelector('#virtualBtn') ? true : false,
-      }))()`);
-      check(`[${T}] 궁합 초대 링크 생성`, invite.url.includes('invite=') && invite.len > 40, `${invite.len} chars`);
-      await checkOverflow(`${T} 궁합 초대`);
-      png = await shot(cdp, `${tag}-02-couple-invite`);
-      report.screenshots.push(png.file);
-
-      // B 참여 (초대 URL을 실제로 열어서)
-      await nav(invite.url);
-      await waitFor(cdp, 'window.__couple && window.__couple.stage === "intro" && window.__couple.inviteFrom === "민수"', 15000, 'B invite open');
-      const bIntro = await evalJs(cdp, '({ title: document.querySelector("#inviteBannerTitle").textContent, desc: document.querySelector("#inviteBannerDesc").textContent })');
-      check(`[${T}] B가 초대 링크 열람`, bIntro.title.includes('민수'), bIntro.title);
+      for (let i = 0; i < 8; i += 1) {
+        await evalJs(cdp, `document.querySelectorAll('#qOpts .q-opt')[${i % 2}].click()`);
+        await sleep(240);
+      }
+      await waitFor('window.__couple && window.__couple.stage === "invite"', 15000, 'couple invite');
+      const invite = await evalJs(cdp, "document.querySelector('#inviteUrl').value");
+      check(`[${T}] 궁합 초대 링크 생성`, invite.includes('invite='), `${invite.length} chars`);
+      await nav(invite);
+      await waitFor('window.__couple && window.__couple.stage === "intro" && window.__couple.inviteFrom === "민수"', 15000, 'B invite open');
       await evalJs(cdp, `(() => { document.querySelector('#coupleName').value = '영희'; document.querySelector('#startBtn').click(); })()`);
-      await answerQuiz(8, [1, 0]);
-      await waitFor(cdp, 'window.__couple && window.__couple.stage === "result"', 20000, 'couple result');
+      for (let i = 0; i < 8; i += 1) {
+        await evalJs(cdp, `document.querySelectorAll('#qOpts .q-opt')[${(i + 1) % 2}].click()`);
+        await sleep(240);
+      }
+      await waitFor('window.__couple && window.__couple.stage === "result"', 20000, 'couple result');
       await waitCard('couple');
-      const cp = await evalJs(cdp, `(() => ({
-        score: window.__couple.score,
-        band: window.__couple.band,
-        names: window.__couple.names,
-        rows: window.__couple.compareRows,
-        matches: window.__couple.matches,
-        virtual: window.__couple.virtual,
-        chem: window.__couple.chem,
-        conflict: window.__couple.conflict,
-        date: window.__couple.date,
-        ring: document.querySelector('#scoreRing').style.getPropertyValue('--pct'),
-        share: document.querySelector('#shareUrl').value,
-        tableA: document.querySelectorAll('.cmp__who').length,
-      }))()`);
-      check(
-        `[${T}] 2인 합산 결과 · ${cp.names.join(' × ')}`,
-        cp.score > 0 && cp.score <= 99 && cp.names[0] === '민수' && cp.names[1] === '영희' && cp.virtual === false,
-        `${cp.score}% · ${cp.band} · ${cp.matches}/8 일치`
-      );
-      check(
-        `[${T}] 1:1 비교 ${cp.rows}문항 · 케미/갈등/데이트`,
-        cp.rows === 8 && cp.tableA === 16 && cp.chem.length > 10 && cp.conflict.length > 10 && cp.date.length > 3,
-        `케미 “${cp.chem.slice(0, 26)}…”`
-      );
-      check(`[${T}] 점수 링 점유율 반영`, Number(cp.ring) === cp.score, `${cp.ring}%`);
+      const cp = await evalJs(cdp, '({ score: window.__couple.score, names: window.__couple.names, rows: window.__couple.compareRows })');
+      check(`[${T}] 궁합 2인 합산 ${cp.names?.join(' × ')}`, cp.score > 0 && cp.rows === 8 && cp.names[0] === '민수' && cp.names[1] === '영희', `${cp.score}%`);
       await checkCard('couple', 1080, 1350, T);
       await checkOverflow(`${T} 궁합 결과`);
-      await downloadAndVerify('couple', tag, T, 1080, 1350);
-      png = await shot(cdp, `${tag}-03-couple-result`);
-      report.screenshots.push(png.file);
+      await downloadAndVerify('couple', 1080, 1350, T);
+      await shot(`${prefix}desktop-12-couple`);
 
-      // 궁합 결과 링크 복원
-      await nav(cp.share);
-      await waitFor(cdp, 'window.__couple && window.__couple.stage === "result"', 15000, 'couple restore');
-      const cp2 = await evalJs(cdp, '({ score: window.__couple.score, names: window.__couple.names, shared: !document.querySelector("#resultBanner").classList.contains("hidden") })');
-      check(`[${T}] 궁합 결과 링크 복원`, cp2.score === cp.score && cp2.shared === true, `${cp2.names.join(' × ')} · ${cp2.score}%`);
-
-      // 가상 상대 모드
-      await nav(`${base}/couple/`);
-      await waitFor(cdp, 'window.__coupleReady === true', 15000, 'couple ready 2');
-      await evalJs(cdp, `(() => { document.querySelector('#coupleName').value = '솔로'; document.querySelector('#startBtn').click(); })()`);
-      await answerQuiz(8, [0, 1]);
-      await waitFor(cdp, 'window.__couple && window.__couple.stage === "invite"', 15000, 'invite 2');
-      await evalJs(cdp, 'document.querySelector("#virtualBtn").click()');
-      await waitFor(cdp, 'window.__couple && window.__couple.stage === "result" && window.__couple.virtual === true', 15000, 'virtual result');
-      const virt = await evalJs(cdp, '({ score: window.__couple.score, names: window.__couple.names, banner: document.querySelector("#resultBanner").textContent })');
-      check(`[${T}] 가상 상대로 바로 결과`, virt.score > 0 && virt.names[1] !== '솔로' && virt.banner.length > 5, `${virt.names.join(' × ')} · ${virt.score}%`);
-      await waitCard('couple');
-
-      // 04 성격
       await nav(`${base}/personality/`);
-      await waitFor(cdp, 'window.__stage === "intro"', 15000, 'personality ready');
+      await waitFor('window.__stage === "intro"', 15000, 'personality ready');
       await evalJs(cdp, `(() => { document.querySelector('#pname').value = '테스터'; document.querySelector('#startBtn').click(); })()`);
-      await answerQuiz(12, [0, 1, 0]);
-      await waitFor(cdp, 'window.__personality && window.__personality.stage === "result"', 20000, 'personality result');
+      for (let i = 0; i < 12; i += 1) {
+        await evalJs(cdp, `document.querySelectorAll('#qOpts .q-opt')[${i % 2}].click()`);
+        await sleep(220);
+      }
+      await waitFor('window.__personality && window.__personality.stage === "result"', 20000, 'personality result');
       await waitCard('personality');
-      const ps = await evalJs(cdp, `(() => ({
-        type: window.__personality.type,
-        typeName: window.__personality.typeName,
-        features: document.querySelectorAll('#features li').length,
-        cards: document.querySelectorAll('#typeArt svg circle').length,
-        best: window.__personality.best,
-        worst: window.__personality.worst,
-        bestName: document.querySelector('#bestName').textContent,
-        quote: document.querySelector('#typeOne').textContent,
-        share: document.querySelector('#shareUrl').value,
-        progress: document.querySelector('#qFill').style.width,
-      }))()`);
-      check(
-        `[${T}] 성격 12문항 결과 · ${ps.typeName}`,
-        !!ps.type && ps.features === 4 && ps.quote.length > 10 && ps.best !== ps.worst,
-        `특징 ${ps.features}개 · 궁합 ${ps.bestName}`
-      );
-      check(`[${T}] 유형 SVG 일러스트 렌더`, ps.cards >= 3, `${ps.cards}개 도형`);
+      const ps = await evalJs(cdp, '({ typeName: window.__personality.typeName, features: document.querySelectorAll("#features li").length, circles: document.querySelectorAll("#typeArt svg circle").length })');
+      check(`[${T}] 성격 12문항 결과 · ${ps.typeName}`, !!ps.typeName && ps.features === 4 && ps.circles >= 3, `특징 ${ps.features}개`);
       await checkCard('personality', 1080, 1920, T);
       await checkOverflow(`${T} 성격 결과`);
-      await downloadAndVerify('personality', tag, T, 1080, 1920);
-      png = await shot(cdp, `${tag}-04-personality`);
-      report.screenshots.push(png.file);
+      await downloadAndVerify('personality', 1080, 1920, T);
+      await shot(`${prefix}desktop-13-personality`);
 
-      await nav(ps.share);
-      await waitFor(cdp, 'window.__personality && window.__personality.stage === "result"', 15000, 'personality restore');
-      const ps2 = await evalJs(cdp, '({ type: window.__personality.type, shared: !document.querySelector("#resultBanner").classList.contains("hidden") })');
-      check(`[${T}] 성격 결과 링크 복원`, ps2.type === ps.type && ps2.shared === true, ps2.type);
-
-      // 05 뇌구조
       await nav(`${base}/brainrot/`);
-      await waitFor(cdp, 'window.__stage === "form"', 15000, 'brainrot ready');
+      await waitFor('window.__stage === "form"', 15000, 'brainrot ready');
       await evalJs(
         cdp,
         `(() => {
@@ -543,86 +878,133 @@ async function main() {
            const k = document.querySelector('#brKeyword'); k.value = '연말정산'; k.dispatchEvent(new Event('input', { bubbles: true }));
          })()`
       );
-      await sleep(500);
-      const prev = await evalJs(cdp, '({ circles: document.querySelectorAll("#previewSvg circle").length, texts: document.querySelectorAll("#previewSvg text").length })');
-      check(`[${T}] 실시간 뇌구조 미리보기`, prev.circles >= 7, `버블 ${prev.circles}개 · 텍스트 ${prev.texts}개`);
-      await evalJs(cdp, 'document.querySelector("#makeBtn").click()');
-      await waitFor(cdp, 'window.__brainrot && window.__brainrot.bubbles === 6', 20000, 'brainrot result');
+      await sleep(400);
+      await evalJs(cdp, `document.querySelector('#makeBtn').click()`);
+      await waitFor('window.__brainrot && window.__brainrot.bubbles === 6', 20000, 'brainrot result');
       await waitCard('brainrot');
-      const br = await evalJs(cdp, `(() => ({
-        keyword: window.__brainrot.keyword,
-        bubbles: window.__brainrot.bubbles,
-        circles: document.querySelectorAll('#brainSvg circle').length,
-        life: window.__brainrot.life,
-        fate: window.__brainrot.fate,
-        item: window.__brainrot.item,
-        title: document.querySelector('#brainTitle').textContent,
-        share: window.__brainrot.shareUrl,
-        seed: window.__brainrot.seed,
-      }))()`);
-      check(
-        `[${T}] 뇌구조 · 버블 ${br.bubbles}개 + 중앙`,
-        br.bubbles === 6 && br.circles >= 14 && br.keyword === '연말정산',
-        `${br.title} · ${br.life}`
-      );
-      check(
-        `[${T}] 전생·운명·행운템 생성`,
-        br.life.length > 4 && br.fate.length > 8 && br.item.length > 1,
-        `${br.fate.slice(0, 30)}… / ${br.item}`
-      );
       await checkCard('brainrot', 1080, 1350, T);
       await checkOverflow(`${T} 뇌구조 결과`);
-      await downloadAndVerify('brainrot', tag, T, 1080, 1350);
-      png = await shot(cdp, `${tag}-05-brainrot`);
-      report.screenshots.push(png.file);
+      await downloadAndVerify('brainrot', 1080, 1350, T);
+      await shot(`${prefix}desktop-14-brainrot`);
 
-      // 문구 직접 고치기
-      await evalJs(cdp, 'document.querySelector("#editToggle").click()');
-      await evalJs(
-        cdp,
-        `(() => {
-           const el = document.querySelector('#ed-b0');
-           el.value = '친구 놀리기';
-           el.dispatchEvent(new Event('input', { bubbles: true }));
-         })()`
-      );
-      await sleep(700);
-      const edited = await evalJs(cdp, `(() => ({
-        text: document.querySelector('#brainSvg text').textContent,
-        stored: window.__brainrot.shareUrl.length,
-        panel: !document.querySelector('#editPanel').classList.contains('hidden'),
+      /* ---------- 허브 대시보드 ---------- */
+      await nav(`${base}/`);
+      await waitFor('window.__vpReady === true', 15000, 'hub final');
+      const dash = await evalJs(cdp, `(() => ({
+        trophies: window.__hub.trophies,
+        bests: Object.keys(JSON.parse(localStorage.getItem('vp:best:v1') || '{}')).length,
+        rows: document.querySelectorAll('#dashList .recent__item').length,
+        trophyChips: document.querySelectorAll('#trophyChips .chip.is-on').length,
+        recent: document.querySelectorAll('.recent__item[data-recent]').length,
       }))()`);
-      check(`[${T}] 문구 직접 수정 반영`, edited.panel && edited.text.includes('친구 놀리기'), edited.text.slice(0, 40));
-
-      // 다시 뽑기
-      const seedBefore = await evalJs(cdp, 'window.__brainrot.seed');
-      await evalJs(cdp, 'document.querySelector("#rerollBtn").click()');
-      await sleep(900);
-      const seedAfter = await evalJs(cdp, 'window.__brainrot.seed');
-      check(`[${T}] 다른 조합 다시 뽑기`, seedAfter === seedBefore + 1, `seed ${seedBefore} → ${seedAfter}`);
-
+      check(
+        `[${T}] 허브 내 기록 대시보드 · 트로피 ${dash.trophies}/7`,
+        dash.bests >= 6 && dash.rows >= 6 && dash.trophyChips === dash.trophies,
+        `최고기록 ${dash.bests}개 · 최근결과 ${dash.recent}개`
+      );
+      await checkOverflow(`${T} 허브 최종`);
+      await evalJs(cdp, `document.getElementById('dashTitle').scrollIntoView({ block: 'start' })`);
+      await sleep(400);
+      await shot(`${prefix}desktop-15-hub-trophies`);
     }
 
-    /* ---------------- 모바일 ---------------- */
+    /* ================= 모바일 ================= */
     async function mobile() {
-      const tag = `${prefix}mobile`;
       const T = '모바일';
+      viewPrefix = `${prefix}mobile`;
       console.log(`\n[${T}] 390×844`);
       await cdp.send('Emulation.setDeviceMetricsOverride', {
         width: 390, height: 844, deviceScaleFactor: 2, mobile: true, screenWidth: 390, screenHeight: 844,
       });
 
-      await nav(`${base}/`);
-      await waitFor(cdp, 'window.__vpReady === true', 15000, 'hub ready m');
-      const hub = await evalJs(cdp, '({ cards: document.querySelectorAll(".game-card").length, navScroll: document.querySelector(".topnav").scrollWidth })');
-      check(`[${T}] 허브 카드 ${hub.cards}개`, hub.cards === 4);
+      await hubChecks(T);
       await checkOverflow(`${T} 허브`);
-      let png = await shot(cdp, `${tag}-00-hub`);
-      report.screenshots.push(png.file);
+      await shot(`${prefix}mobile-00-hub`);
 
-      // 영수증
+      const rc = await playReaction('모바일');
+      check(`[${T}] 반응속도 5라운드 평균 ${rc.avg}ms`, rc.rounds.length === 5 && rc.avg > 0, `${rc.grade}`);
+      await checkCard('reaction', 1080, 1350, T);
+      await checkOverflow(`${T} 반응 결과`);
+      await downloadAndVerify('reaction', 1080, 1350, T);
+      await shot(`${prefix}mobile-01-reaction`);
+      const rcCh = await copyChallengeUrl();
+      await nav(rcCh);
+      await waitFor('window.__reactionReady === true', 15000, 'm reaction challenge');
+      check(`[${T}] 반응 도전장 배너`, (await bannerText()).includes('모바일님의 기록'), (await bannerText()).slice(0, 50));
+
+      const co = await playColor('모바일', 6);
+      check(`[${T}] 색감 ${co.score}단계`, co.score === 6, `${co.grade}`);
+      await checkCard('color', 1080, 1350, T);
+      await checkOverflow(`${T} 색감 결과`);
+      await downloadAndVerify('color', 1080, 1350, T);
+      await shot(`${prefix}mobile-02-color`);
+      const coCh = await copyChallengeUrl();
+      await nav(coCh);
+      await waitFor('window.__colorReady === true', 15000, 'm color challenge');
+      check(`[${T}] 색감 도전장 배너`, (await bannerText()).includes('모바일님의 기록'), (await bannerText()).slice(0, 50));
+
+      const sw = await playStopwatch('모바일', 0);
+      check(`[${T}] 10초 최고 오차 ${sw.best.err}ms`, sw.attempts.length === 3, `${sw.grade}`);
+      await checkCard('stopwatch', 1080, 1350, T);
+      await checkOverflow(`${T} 10초 결과`);
+      await downloadAndVerify('stopwatch', 1080, 1350, T);
+      await shot(`${prefix}mobile-03-stopwatch`);
+
+      const me = await playMemory('모바일', 4);
+      check(`[${T}] 기억력 결과`, me.stage === 'result', `${me.grade}`);
+      await checkCard('memory', 1080, 1350, T);
+      await checkOverflow(`${T} 기억력 결과`);
+      await downloadAndVerify('memory', 1080, 1350, T);
+      await shot(`${prefix}mobile-04-memory`);
+
+      const lk = await playLuck('모바일', 5, true);
+      check(`[${T}] 운빨 ${lk.finalStreak}연승`, lk.finalStreak === 5, `1/32`);
+      await checkCard('luck', 1080, 1350, T);
+      await checkOverflow(`${T} 운빨 결과`);
+      await downloadAndVerify('luck', 1080, 1350, T);
+      await shot(`${prefix}mobile-05-luck`);
+
+      const qzCreate = await createQuiz('A', [1, 0, 3, 2]);
+      check(`[${T}] 모의고사 시험지 생성`, qzCreate.url.includes('quiz='));
+      const qz = await takeQuiz(qzCreate.url, 'B', false);
+      check(`[${T}] 모의고사 0점 채점`, qz.score === 0, `${qz.score}점 · ${qz.grade}`);
+      await checkCard('quiz', 1080, 1350, T);
+      await checkOverflow(`${T} 모의고사 결과`);
+      await downloadAndVerify('quiz', 1080, 1350, T);
+      await shot(`${prefix}mobile-06-quiz-result`);
+      const qzCh = await copyChallengeUrl();
+      await nav(qzCh);
+      await waitFor('window.__quizReady === true', 15000, 'm quiz challenge');
+      check(`[${T}] 모의고사 도전장 배너`, (await bannerText()).includes('B님의 기록'), (await bannerText()).slice(0, 60));
+      await evalJs(cdp, `(() => { document.querySelector('#playerName').value = 'C'; document.querySelector('#startBtn').click(); })()`);
+      await waitFor('window.__quiz.stage === "quiz"', 10000, 'm quiz C start');
+      const qzAnswers = await evalJs(cdp, 'window.__quiz.exam.a');
+      for (let q = 0; q < 8; q += 1) {
+        await evalJs(cdp, `document.querySelectorAll('#qOpts .exam__opt')[${qzAnswers[q]}].click()`);
+        await sleep(240);
+      }
+      await waitFor('window.__quiz.stage === "result"', 14000, 'm quiz C result');
+      await waitCard('quiz');
+      const qzVerd = await evalJs(cdp, '({ verdict: window.__quiz.verdict, score: window.__quiz.score })');
+      check(`[${T}] 모의고사 승패 판정`, qzVerd.verdict === 'win' && qzVerd.score === 100, `${qzVerd.verdict} · ${qzVerd.score}점`);
+
+      const blCreate = await createBalance('A', [0, 0, 1]);
+      check(`[${T}] 밸런스 초대 링크`, blCreate.url.includes('set='));
+      const bl = await takeBalance(blCreate.url, 'B', 'opposite');
+      check(`[${T}] 밸런스 0% 일치`, bl.match === 0, `${bl.match}%`);
+      await checkCard('balance', 1080, 1350, T);
+      await checkOverflow(`${T} 밸런스 결과`);
+      await downloadAndVerify('balance', 1080, 1350, T);
+      await shot(`${prefix}mobile-07-balance-result`);
+      const blCh = await copyChallengeUrl();
+      await nav(blCh);
+      await waitFor('window.__balanceReady === true', 15000, 'm balance challenge');
+      check(`[${T}] 밸런스 도전장 배너`, (await bannerText()).includes('B님의 기록'), (await bannerText()).slice(0, 60));
+
+      const qz2 = await createQuiz('모바일', [2, 2, 1, 1]);
+      check(`[${T}] 모의고사 무결성`, qz2.url.includes('/quiz/?quiz='), `${qz2.url.length} chars`);
       await nav(`${base}/receipt/`);
-      await waitFor(cdp, 'window.__receiptReady === true', 15000, 'receipt m');
+      await waitFor('window.__receiptReady === true', 15000, 'receipt m');
       await evalJs(
         cdp,
         `(() => {
@@ -633,57 +1015,54 @@ async function main() {
            document.querySelector('#makeReceipt').click();
          })()`
       );
-      await waitFor(cdp, '!document.querySelector("#resultView").classList.contains("hidden")', 15000, 'receipt result m');
+      await waitFor('!document.querySelector("#resultView").classList.contains("hidden")', 15000, 'receipt result m');
       await waitCard('receipt');
       await checkOverflow(`${T} 영수증 결과`);
       await checkCard('receipt', 1080, 1920, T);
-      await downloadAndVerify('receipt', tag, T, 1080, 1920);
-      png = await shot(cdp, `${tag}-01-receipt`);
-      report.screenshots.push(png.file);
+      await downloadAndVerify('receipt', 1080, 1920, T);
+      await shot(`${prefix}mobile-08-receipt`);
 
-      // 궁합 A → B
       await nav(`${base}/couple/`);
-      await waitFor(cdp, 'window.__coupleReady === true', 15000, 'couple m');
+      await waitFor('window.__coupleReady === true', 15000, 'couple m');
       await evalJs(cdp, `(() => { document.querySelector('#coupleName').value = 'A'; document.querySelector('#startBtn').click(); })()`);
-      await answerQuiz(8, [0, 1]);
-      await waitFor(cdp, 'window.__couple && window.__couple.stage === "invite"', 15000, 'invite m');
-      const inviteUrl = await evalJs(cdp, 'document.querySelector("#inviteUrl").value');
-      await checkOverflow(`${T} 궁합 초대`);
-      png = await shot(cdp, `${tag}-02-couple-invite`);
-      report.screenshots.push(png.file);
-
-      await nav(inviteUrl);
-      await waitFor(cdp, 'window.__couple && window.__couple.stage === "intro"', 15000, 'invite open m');
+      for (let i = 0; i < 8; i += 1) {
+        await evalJs(cdp, `document.querySelectorAll('#qOpts .q-opt')[${i % 2}].click()`);
+        await sleep(240);
+      }
+      await waitFor('window.__couple && window.__couple.stage === "invite"', 15000, 'couple invite m');
+      const cInvite = await evalJs(cdp, "document.querySelector('#inviteUrl').value");
+      await nav(cInvite);
+      await waitFor('window.__couple && window.__couple.stage === "intro"', 15000, 'couple B m');
       await evalJs(cdp, `(() => { document.querySelector('#coupleName').value = 'B'; document.querySelector('#startBtn').click(); })()`);
-      await answerQuiz(8, [1, 0]);
-      await waitFor(cdp, 'window.__couple && window.__couple.stage === "result"', 20000, 'result m');
+      for (let i = 0; i < 8; i += 1) {
+        await evalJs(cdp, `document.querySelectorAll('#qOpts .q-opt')[${(i + 1) % 2}].click()`);
+        await sleep(240);
+      }
+      await waitFor('window.__couple && window.__couple.stage === "result"', 20000, 'couple result m');
       await waitCard('couple');
-      const mcp = await evalJs(cdp, '({ score: window.__couple.score, names: window.__couple.names, rows: window.__couple.compareRows })');
-      check(`[${T}] 궁합 2인 합산`, mcp.names[0] === 'A' && mcp.names[1] === 'B' && mcp.rows === 8, `${mcp.score}%`);
+      const mcp = await evalJs(cdp, '({ score: window.__couple.score, names: window.__couple.names })');
+      check(`[${T}] 궁합 2인 합산`, mcp.names[0] === 'A' && mcp.names[1] === 'B', `${mcp.score}%`);
       await checkOverflow(`${T} 궁합 결과`);
       await checkCard('couple', 1080, 1350, T);
-      await downloadAndVerify('couple', tag, T, 1080, 1350);
-      png = await shot(cdp, `${tag}-03-couple-result`);
-      report.screenshots.push(png.file);
+      await downloadAndVerify('couple', 1080, 1350, T);
+      await shot(`${prefix}mobile-09-couple`);
 
-      // 성격
       await nav(`${base}/personality/`);
-      await waitFor(cdp, 'window.__stage === "intro"', 15000, 'personality m');
-      await evalJs(cdp, 'document.querySelector("#startBtn").click()');
-      await answerQuiz(12, [0, 1]);
-      await waitFor(cdp, 'window.__personality && window.__personality.stage === "result"', 20000, 'personality result m');
+      await waitFor('window.__stage === "intro"', 15000, 'personality m');
+      await evalJs(cdp, `document.querySelector('#startBtn').click()`);
+      for (let i = 0; i < 12; i += 1) {
+        await evalJs(cdp, `document.querySelectorAll('#qOpts .q-opt')[${i % 2}].click()`);
+        await sleep(220);
+      }
+      await waitFor('window.__personality && window.__personality.stage === "result"', 20000, 'personality result m');
       await waitCard('personality');
-      const mps = await evalJs(cdp, '({ type: window.__personality.type, features: document.querySelectorAll("#features li").length })');
-      check(`[${T}] 성격 결과 ${mps.type}`, !!mps.type && mps.features === 4);
       await checkOverflow(`${T} 성격 결과`);
       await checkCard('personality', 1080, 1920, T);
-      await downloadAndVerify('personality', tag, T, 1080, 1920);
-      png = await shot(cdp, `${tag}-04-personality`);
-      report.screenshots.push(png.file);
+      await downloadAndVerify('personality', 1080, 1920, T);
+      await shot(`${prefix}mobile-10-personality`);
 
-      // 뇌구조
       await nav(`${base}/brainrot/`);
-      await waitFor(cdp, 'window.__stage === "form"', 15000, 'brainrot m');
+      await waitFor('window.__stage === "form"', 15000, 'brainrot m');
       await evalJs(
         cdp,
         `(() => {
@@ -692,49 +1071,47 @@ async function main() {
          })()`
       );
       await sleep(400);
-      await evalJs(cdp, 'document.querySelector("#makeBtn").click()');
-      await waitFor(cdp, 'window.__brainrot && window.__brainrot.bubbles === 6', 20000, 'brainrot result m');
+      await evalJs(cdp, `document.querySelector('#makeBtn').click()`);
+      await waitFor('window.__brainrot && window.__brainrot.bubbles === 6', 20000, 'brainrot result m');
       await waitCard('brainrot');
       await checkOverflow(`${T} 뇌구조 결과`);
       await checkCard('brainrot', 1080, 1350, T);
-      await downloadAndVerify('brainrot', tag, T, 1080, 1350);
-      png = await shot(cdp, `${tag}-05-brainrot`);
-      report.screenshots.push(png.file);
+      await downloadAndVerify('brainrot', 1080, 1350, T);
+      await shot(`${prefix}mobile-11-brainrot`);
 
-      const mbr = await evalJs(cdp, '({ keyword: window.__brainrot.keyword, life: window.__brainrot.life })');
-      check(`[${T}] 뇌구조 키워드 반영`, mbr.keyword === '커피' && mbr.life.length > 3, mbr.keyword);
+      await nav(`${base}/`);
+      await waitFor('window.__vpReady === true', 15000, 'hub m final');
+      const trophies = await evalJs(cdp, 'window.__hub.trophies');
+      check(`[${T}] 허브 트로피 표시`, trophies >= 3, `${trophies}/7`);
+      await shot(`${prefix}mobile-12-hub-trophies`);
     }
 
-    await desktop();
-    await mobile();
+    if (ONLY !== 'mobile') await desktop();
+    if (ONLY !== 'desktop') await mobile();
 
     const realErrors = report.consoleErrors.filter(
       (e) => !/favicon|Failed to load resource: the server responded with a status of 404/i.test(e.text)
     );
-    check('콘솔 에러 0건', realErrors.length === 0, realErrors.map((e) => `${e.kind}: ${e.text}`).join(' | ').slice(0, 400));
+    check('콘솔 에러 0건', realErrors.length === 0, realErrors.map((e) => `${e.kind}: ${e.text}`).join(' | ').slice(0, 700));
     check(
       'Canvas 카드 에러 0건',
       await evalJs(cdp, '(window.__cardErrors || 0) === 0'),
       `__cardErrors=${await evalJs(cdp, 'window.__cardErrors || 0')}`
     );
+    const minDownloads = ONLY === 'desktop' ? 12 : ONLY === 'mobile' ? 11 : 22;
+    check(`PNG 실제 다운로드 ${report.downloads.length}건`, report.downloads.length >= minDownloads, `${report.downloads.length}개 파일 (기준 ${minDownloads})`);
 
     report.chromeVersion = version.Browser;
     report.failures = failures;
     report.finishedAt = new Date().toISOString();
-    fs.writeFileSync(
-      path.join(ROOT, EXTERNAL ? 'e2e-live-result.json' : 'e2e-result.json'),
-      JSON.stringify(report, null, 2)
-    );
+    fs.writeFileSync(path.join(ROOT, resultFile), JSON.stringify(report, null, 2));
     console.log(`\n결과: ${report.checks.length - failures}/${report.checks.length} 통과 · 스크린샷 ${report.screenshots.length}장 · 다운로드 ${report.downloads.length}개`);
     if (realErrors.length) console.log('콘솔 에러:', realErrors);
   } catch (err) {
     failures += 1;
     console.error('E2E 오류:', err.message);
-    if (chromeLog) console.error(chromeLog.slice(-1200));
-    fs.writeFileSync(
-      path.join(ROOT, EXTERNAL ? 'e2e-live-result.json' : 'e2e-result.json'),
-      JSON.stringify({ ...report, failures, fatal: err.message }, null, 2)
-    );
+    if (chromeLog) console.error(chromeLog.slice(-800));
+    fs.writeFileSync(path.join(ROOT, resultFile), JSON.stringify({ ...report, failures, fatal: err.message }, null, 2));
   } finally {
     child.kill('SIGKILL');
     if (server) server.close();

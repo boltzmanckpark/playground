@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>순간 기억력 넘버 챌린지 · 두뇌 나이 | 바이럴 놀이터</title>
+<meta name="description" content="자릿수가 늘어나는 숫자를 잠깐 보고 기억해 입력하세요. 내 두뇌 나이와 상위 %를 확인하고 친구 기록에 도전장을 보냅니다." />
+<meta name="theme-color" content="#0f0821" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23B49CFF'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle'%3E%F0%9F%A7%A0%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/assets/css/base.css" />
+<link rel="stylesheet" href="/assets/css/game.css" />
+</head>
+<body>
+<div class="topbar">
+  <div class="shell topbar__in">
+    <a class="backlink" id="vp-back" href="/">← 놀이터</a>
+    <a class="brand" href="/"><span class="brand__mark" aria-hidden="true">✨</span>바이럴 놀이터</a>
+    <nav class="topnav" aria-label="빠른 전환">
+      <a href="/">🏠 전체</a>
+      <a href="/reaction/">⚡ 반응</a>
+      <a href="/color/">🎨 색감</a>
+      <a href="/stopwatch/">⏱️ 10초</a>
+      <a href="/memory/" class="is-active">🧠 기억</a>
+      <a href="/luck/">🍀 운빨</a>
+    </nav>
+  </div>
+</div>
+
+<main class="page shell shell--narrow">
+  <header class="apphead">
+    <span class="apphead__eyebrow">🧠 08 · 기록·경쟁</span>
+    <h1>순간 기억력 넘버</h1>
+    <p>숫자가 잠깐 떴다가 사라집니다. 기억해서 그대로 입력하세요. 맞히면 자릿수가 하나씩 늘어납니다.</p>
+  </header>
+
+  <div id="challengeBanner" class="challenge-banner hidden"></div>
+
+  <!-- 01 시작 -->
+  <section id="introView" class="stack">
+    <div class="panel">
+      <label class="field" for="playerName">
+        <span class="field__label">카드에 넣을 이름 (선택)</span>
+        <input id="playerName" class="input" type="text" maxlength="10" placeholder="예: 하늘" autocomplete="nickname" />
+      </label>
+      <button class="btn btn--primary btn--lg btn--block" id="startBtn" type="button">🧠 기억력 측정 시작</button>
+      <p class="note" style="margin:10px 0 0">3자리부터 시작합니다. 한 번 틀리면 바로 끝나니, 확신이 없으면 “바로 입력”으로 넘어가세요.</p>
+    </div>
+    <div class="panel">
+      <h2 class="panel__title">자릿수 기준 (Human Benchmark 분포)</h2>
+      <ul class="ms-list">
+        <li><span>12자리 이상</span><b>상위 10%</b></li>
+        <li><span>10자리</span><b>상위 25%</b></li>
+        <li><span>9자리</span><b>평균(상위 50%)</b></li>
+        <li><span>7자리</span><b>상위 90%</b></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 02 플레이 -->
+  <section id="playView" class="hidden">
+    <div class="progress">
+      <div class="progress__bar"><div class="progress__fill" id="showFill"></div></div>
+      <span class="progress__label" id="levelCount">3자리</span>
+    </div>
+    <div class="arena arena--tall" id="memoryArena">
+      <div style="width:100%">
+        <span class="arena__label" id="memLabel">기억하세요</span>
+        <p class="arena__big" id="memNumber" style="letter-spacing:.06em;word-break:break-all">—</p>
+        <p class="arena__hint" id="memHint">숫자가 사라지면 입력합니다</p>
+        <div class="btn-row" id="readyRow" style="margin-top:16px;justify-content:center">
+          <button class="btn btn--sm" id="readyBtn" type="button">기억했어요 · 바로 입력</button>
+        </div>
+        <div id="inputRow" class="hidden" style="margin-top:6px">
+          <input class="input meminput" id="memInput" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="기억한 숫자" placeholder="숫자 입력" />
+          <div class="btn-row" style="margin-top:10px">
+            <button class="btn btn--primary btn--block" id="submitBtn" type="button">확인</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <ul class="ms-list" id="levelList" style="margin-top:12px"></ul>
+  </section>
+
+  <!-- 03 결과 -->
+  <section id="resultView" class="hidden">
+    <div class="resulthead">
+      <span class="resulthead__label">기억한 최대 자릿수</span>
+      <div class="resulthead__value" id="digitsValue">0<small>자리</small></div>
+      <span class="resulthead__grade" id="gradeValue">-</span>
+      <p class="resulthead__line" id="topLine">-</p>
+    </div>
+    <div class="statrow">
+      <div class="stat"><span class="stat__k">두뇌 나이</span><span class="stat__v" id="brainAge">-</span></div>
+      <div class="stat"><span class="stat__k">도달 단계</span><span class="stat__v" id="finalLevel">-</span></div>
+    </div>
+    <ul class="ms-list" id="resultLevels" style="margin-top:12px"></ul>
+
+    <div id="verdictBox" class="hidden"></div>
+
+    <div class="result-actions">
+      <button class="btn btn--primary btn--lg" id="savePng" type="button">🖼 승패 카드 PNG 저장</button>
+      <button class="btn btn--lg" id="retryBtn" type="button">🔁 다시 도전</button>
+    </div>
+
+    <div class="panel" style="margin-top:12px">
+      <h2 class="panel__title">친구 기억력에 도전장</h2>
+      <p class="panel__desc">같은 방식으로 친구가 도전합니다. 내 자릿수를 넘으면 WIN, 못 넘으면 LOSE.</p>
+      <div class="sharepanel">
+        <input class="input" id="challengeUrl" type="text" readonly aria-label="도전장 링크" />
+        <div class="btn-row">
+          <button class="btn btn--primary" id="copyChallenge" type="button">🔗 도전장 링크 복사</button>
+          <button class="btn" id="shareAgain" type="button">📋 링크 다시 보기</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-top:12px">
+      <a class="btn btn--ghost" href="/luck/">🍀 운빨 연승으로</a>
+      <a class="btn btn--ghost" href="/">다른 콘텐츠 보기</a>
+    </div>
+  </section>
+
+  <footer class="foot"><span>🧠 <b>순간 기억력 넘버</b></span><span>기록은 이 브라우저에만 저장됩니다 · 재미로만 봐 주세요</span></footer>
+</main>
+
+<script type="module" src="/memory/app.js"></script>
+</body>
+</html>

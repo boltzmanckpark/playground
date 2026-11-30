@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>나를 맞춰봐! 찐친 모의고사 · 8문항 채점 | 바이럴 놀이터</title>
+<meta name="description" content="내가 나에 대한 8문제 정답을 만들면 친구가 풀고 채점됩니다. 100점 만점 성적표와 오답 팩폭 리포트, 도전장까지." />
+<meta name="theme-color" content="#0f0821" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FF9F45'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle'%3E%F0%9F%93%9D%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/assets/css/base.css" />
+<link rel="stylesheet" href="/assets/css/game.css" />
+</head>
+<body>
+<div class="topbar">
+  <div class="shell topbar__in">
+    <a class="backlink" id="vp-back" href="/">← 놀이터</a>
+    <a class="brand" href="/"><span class="brand__mark" aria-hidden="true">✨</span>바이럴 놀이터</a>
+    <nav class="topnav" aria-label="빠른 전환">
+      <a href="/">🏠 전체</a>
+      <a href="/couple/">💘 궁합</a>
+      <a href="/quiz/" class="is-active">📝 모의고사</a>
+      <a href="/balance/">⚖️ 밸런스</a>
+    </nav>
+  </div>
+</div>
+
+<main class="page shell shell--narrow">
+  <header class="apphead">
+    <span class="apphead__eyebrow">📝 10 · 커플·친구</span>
+    <h1>나를 맞춰봐! 찐친 모의고사</h1>
+    <p>내가 나에 대한 8문제 정답을 만들고 링크를 보내면, 친구가 풀고 100점 만점으로 채점됩니다. 오답은 팩폭 리포트로.</p>
+  </header>
+
+  <div id="challengeBanner" class="challenge-banner hidden"></div>
+
+  <!-- 01 시작 -->
+  <section id="introView" class="stack">
+    <div class="panel">
+      <h2 class="panel__title" id="introTitle">내 시험 만들기</h2>
+      <p class="panel__desc" id="introDesc">나에 대한 8문제 정답을 고르면 초대 링크가 만들어집니다. 친구가 풀면 바로 채점돼요.</p>
+      <label class="field" for="playerName">
+        <span class="field__label">내 이름 (또는 애칭)</span>
+        <input id="playerName" class="input" type="text" maxlength="10" placeholder="예: 하늘" autocomplete="nickname" />
+      </label>
+      <button class="btn btn--primary btn--lg btn--block" id="startBtn" type="button">8문항 시작하기 →</button>
+      <p class="note" style="margin:10px 0 0">서버에 저장하지 않습니다. 정답은 링크 안에 암호처럼 담겨 이동해요.</p>
+    </div>
+    <div class="panel">
+      <h2 class="panel__title">혼자서 연습해 보기</h2>
+      <p class="panel__desc">가상 친구의 시험을 풀어 채점 방식을 미리 볼 수 있어요.</p>
+      <button class="btn btn--block" id="practiceBtn" type="button">🎲 가상 친구 시험으로 연습</button>
+    </div>
+  </section>
+
+  <!-- 02 풀기 -->
+  <section id="quizView" class="hidden">
+    <div class="quiz-top" style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+      <button class="btn btn--sm btn--ghost" id="quizBack" type="button">← 이전</button>
+      <span class="muted" style="font-size:12.5px;font-weight:800" id="quizWho">내 정답</span>
+      <span class="muted" style="margin-left:auto;font-size:12.5px;font-weight:800" id="quizCount">1 / 8</span>
+    </div>
+    <div class="progress">
+      <div class="progress__bar"><div class="progress__fill" id="quizFill"></div></div>
+      <span class="progress__label" id="quizPct">12%</span>
+    </div>
+    <div class="exam" id="qCard">
+      <span class="apphead__eyebrow" id="qNo">Q1</span>
+      <h2 class="exam__q" id="qText"></h2>
+      <div id="qOpts" style="display:grid;gap:8px"></div>
+    </div>
+    <p class="note center" style="margin-top:10px" id="quizHint">정답은 하나뿐이에요. 솔직하게 고르세요.</p>
+  </section>
+
+  <!-- 03 초대 링크 (출제자) -->
+  <section id="inviteView" class="hidden">
+    <div class="resulthead">
+      <span class="resulthead__label">시험지 완성</span>
+      <div class="resulthead__value" style="font-size:clamp(32px,9vw,44px)">8문항<span style="font-size:.5em"> · 100점 만점</span></div>
+      <span class="resulthead__grade" id="inviteName">-</span>
+      <p class="resulthead__line">이 링크를 친구에게 보내면, 친구가 풀고 바로 채점됩니다.</p>
+    </div>
+    <div class="panel">
+      <div class="sharepanel">
+        <input class="input" id="inviteUrl" type="text" readonly aria-label="초대 링크" />
+        <div class="btn-row">
+          <button class="btn btn--primary" id="copyInvite" type="button">🔗 초대 링크 복사</button>
+          <button class="btn" id="previewBtn" type="button">🎲 가상 친구로 채점 미리보기</button>
+        </div>
+      </div>
+      <p class="note" style="margin-top:10px">친구가 답을 마치면 성적표와 오답 팩폭이 나옵니다. 친구는 그 점수로 다른 친구에게 도전장을 보낼 수도 있어요.</p>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn--ghost" id="remakeBtn" type="button">정답 다시 고르기</button>
+      <a class="btn btn--ghost" href="/">다른 콘텐츠 보기</a>
+    </div>
+  </section>
+
+  <!-- 04 결과 -->
+  <section id="resultView" class="hidden">
+    <div class="resulthead">
+      <span class="resulthead__label" id="scoreLabel">찐친 점수</span>
+      <div class="resulthead__value" id="scoreValue">0<small>점</small></div>
+      <span class="resulthead__grade" id="gradeValue">-</span>
+      <p class="resulthead__line" id="scoreLine">-</p>
+    </div>
+    <div class="statrow">
+      <div class="stat"><span class="stat__k">정답</span><span class="stat__v" id="correctValue">0 / 8</span></div>
+      <div class="stat"><span class="stat__k">오답</span><span class="stat__v" id="wrongValue">8</span></div>
+    </div>
+
+    <div id="verdictBox" class="hidden"></div>
+
+    <div class="panel" style="margin-top:12px">
+      <h2 class="panel__title">문항별 채점 + 팩폭</h2>
+      <p class="panel__desc" id="reportDesc">내가 고른 답과 실제 정답을 비교했습니다.</p>
+      <ul class="report" id="reportList"></ul>
+    </div>
+
+    <div class="result-actions">
+      <button class="btn btn--primary btn--lg" id="savePng" type="button">🖼 성적표 PNG 저장</button>
+      <button class="btn btn--lg" id="retryBtn" type="button">🔁 다시 풀기</button>
+    </div>
+
+    <div class="panel" style="margin-top:12px">
+      <h2 class="panel__title">내 점수로 도전장 보내기</h2>
+      <p class="panel__desc">같은 시험지로 친구가 도전합니다. 내 점수를 넘으면 WIN, 못 넘으면 LOSE.</p>
+      <div class="sharepanel">
+        <input class="input" id="challengeUrl" type="text" readonly aria-label="도전장 링크" />
+        <div class="btn-row">
+          <button class="btn btn--primary" id="copyChallenge" type="button">🔗 도전장 링크 복사</button>
+          <button class="btn" id="shareAgain" type="button">📋 링크 다시 보기</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-top:12px">
+      <a class="btn btn--ghost" href="/balance/">⚖️ 밸런스 게임으로</a>
+      <a class="btn btn--ghost" href="/">다른 콘텐츠 보기</a>
+    </div>
+  </section>
+
+  <footer class="foot"><span>📝 <b>찐친 모의고사</b></span><span>답변은 서버에 저장되지 않습니다 · 재미로만 봐 주세요</span></footer>
+</main>
+
+<script type="module" src="/quiz/app.js"></script>
+</body>
+</html>
