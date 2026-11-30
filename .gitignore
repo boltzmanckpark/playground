@@ -6,8 +6,8 @@ node_modules/
 
 # 검증 산출물
 screenshots/
-e2e*-result.json
-e2e-all-result.json
+*e2e*-result.json
+*e2e-all-result.json
 *.log
 
 # 환경 변수·시크릿
@@ -20,3 +20,4 @@ e2e-all-result.json
 Thumbs.db
 .idea/
 .vscode/
+.vercel
