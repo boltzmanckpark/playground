@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>우리 둘 찐궁합 · 썸온도 테스트 | 바이럴 놀이터</title>
+<meta name="description" content="초대 링크로 둘이 각자 8문항에 답하면 진짜 답변을 1:1 비교해 찐궁합 점수와 케미·갈등 포인트를 뽑아 드립니다." />
+<meta name="theme-color" content="#0f0821" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FF7BA9'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle'%3E%F0%9F%92%98%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/assets/css/base.css" />
+<link rel="stylesheet" href="/couple/couple.css" />
+</head>
+<body>
+<div class="topbar">
+  <div class="shell topbar__in">
+    <a class="backlink" id="vp-back" href="/">← 놀이터</a>
+    <a class="brand" href="/"><span class="brand__mark" aria-hidden="true">✨</span>바이럴 놀이터</a>
+    <nav class="topnav" aria-label="빠른 전환">
+      <a href="/receipt/">🧾 영수증</a>
+      <a href="/couple/" class="is-active">💘 궁합</a>
+      <a href="/personality/">🎭 성격</a>
+      <a href="/brainrot/">🧠 뇌구조</a>
+    </nav>
+  </div>
+</div>
+
+<main class="page shell shell--narrow">
+  <header class="apphead">
+    <span class="apphead__eyebrow">💘 02 · 2인 참여형</span>
+    <h1>우리 둘 찐궁합 · 썸온도</h1>
+    <p>내가 8문항에 답하고 <b>초대 링크</b>를 보내면, 상대가 진짜 자기 답으로 응답합니다. 두 사람의 답을 1:1로 비교해 궁합 점수·케미·갈등 포인트·추천 데이트를 뽑아 드려요.</p>
+  </header>
+
+  <!-- 01 시작 -->
+  <section id="introView" class="stack">
+    <div id="inviteBanner" class="invite-banner hidden">
+      <span class="invite-banner__heart">💌</span>
+      <div>
+        <strong id="inviteBannerTitle">초대가 도착했어요</strong>
+        <p id="inviteBannerDesc">8문항에 답하면 두 사람의 찐궁합이 나옵니다.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel__title" id="introTitle">먼저 내 답부터</h2>
+      <p class="panel__desc" id="introDesc">이름을 적고 8문항에 답하면, 상대에게 보낼 초대 링크가 만들어집니다.</p>
+      <label class="field" for="coupleName">
+        <span class="field__label">내 이름 (또는 애칭)</span>
+        <input id="coupleName" class="input" type="text" maxlength="10" placeholder="예: 하늘" autocomplete="nickname" />
+      </label>
+      <button class="btn btn--primary btn--lg btn--block" id="startBtn" type="button">8문항 시작하기 →</button>
+      <p class="note" style="margin:10px 0 0">서버에 저장하지 않습니다. 답변은 링크 안에 암호처럼 담겨 이동해요.</p>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel__title">혼자서도 바로 볼 수 있어요</h2>
+      <p class="panel__desc">8문항에 답하면 가상 상대와 비교한 결과를 바로 보여드려요. 진짜 궁합은 초대 링크로.</p>
+      <button class="btn btn--block" id="soloBtn" type="button">🎲 혼자서 가상 상대와 해보기</button>
+    </div>
+  </section>
+
+  <!-- 02 퀴즈 -->
+  <section id="quizView" class="hidden">
+    <div class="quiz-top">
+      <button class="btn btn--sm btn--ghost" id="quizBack" type="button">← 이전</button>
+      <span class="quiz-top__who" id="quizWho">내 답변</span>
+      <span class="quiz-top__count" id="quizCount">1 / 8</span>
+    </div>
+    <div class="progress">
+      <div class="progress__bar"><div class="progress__fill" id="quizFill"></div></div>
+      <span class="progress__label" id="quizPct">12%</span>
+    </div>
+    <div class="q-card" id="qCard">
+      <span class="q-card__no" id="qNo">Q1</span>
+      <h2 id="qText"></h2>
+      <div class="q-opts" id="qOpts"></div>
+    </div>
+    <p class="note center" style="margin-top:12px">정답은 없어요. 지금 끌리는 쪽을 누르면 됩니다.</p>
+  </section>
+
+  <!-- 03 초대 링크 -->
+  <section id="inviteView" class="hidden">
+    <div class="invite-hero">
+      <span class="invite-hero__emoji">💌</span>
+      <h2>초대 링크가 준비됐어요</h2>
+      <p><b id="inviteName">내</b>의 답변이 링크 안에 담겼습니다. 이 링크를 상대에게 보내면, 상대가 자기 답으로 응답하고 <b>찐궁합 결과</b>를 보게 됩니다.</p>
+    </div>
+    <div class="panel">
+      <label class="field" for="inviteUrl" style="margin-bottom:0">
+        <span class="field__label">초대 링크</span>
+        <input id="inviteUrl" class="input" type="text" readonly />
+      </label>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn btn--primary" id="copyInvite" type="button">🔗 초대 링크 복사</button>
+        <button class="btn" id="shareKakao" type="button">📋 링크 다시 보기</button>
+      </div>
+      <p class="note" style="margin-top:10px">카톡·인스타 DM에 붙여넣기만 하면 끝. 상대가 답을 마치면 결과가 바로 나옵니다.</p>
+    </div>
+    <div class="panel">
+      <h2 class="panel__title">기다리는 동안, 가상 상대로 미리 보기</h2>
+      <p class="panel__desc">실제 결과는 상대가 답해야 나옵니다. 가상 상대는 재미용이에요.</p>
+      <button class="btn btn--block" id="virtualBtn" type="button">🎲 가상 상대로 결과 미리 보기</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn--ghost" id="inviteRetry" type="button">내 답 다시 하기</button>
+      <a class="btn btn--ghost" href="/">다른 콘텐츠 보기</a>
+    </div>
+  </section>
+
+  <!-- 04 결과 -->
+  <section id="resultView" class="hidden">
+    <div id="resultBanner" class="result-banner hidden"></div>
+
+    <div class="score-card">
+      <span class="score-card__label">우리 둘 찐궁합</span>
+      <div class="score-ring" id="scoreRing">
+        <div class="score-ring__inner">
+          <b id="scoreValue">0</b><span>%</span>
+        </div>
+      </div>
+      <h2 id="scoreBand">-</h2>
+      <p class="score-card__names" id="scoreNames">- × -</p>
+      <div class="score-bar">
+        <div class="score-bar__fill" id="scoreBarFill"></div>
+      </div>
+      <p class="score-card__line" id="scoreLine"></p>
+    </div>
+
+    <div class="tiles">
+      <article class="tile tile--mint">
+        <span class="tile__k">💚 케미 포인트</span>
+        <p id="chemText"></p>
+      </article>
+      <article class="tile tile--pink">
+        <span class="tile__k">💥 팩폭 갈등 포인트</span>
+        <p id="conflictText"></p>
+      </article>
+      <article class="tile tile--violet">
+        <span class="tile__k">📅 추천 데이트</span>
+        <p id="dateText"></p>
+      </article>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel__title">8문항 1:1 비교</h2>
+      <p class="panel__desc" id="compareDesc">두 사람의 실제 답변을 그대로 맞붙였습니다.</p>
+      <ul class="compare" id="compareList"></ul>
+    </div>
+
+    <div class="result-actions">
+      <button class="btn btn--primary btn--lg" id="savePng" type="button">🖼 커플 카드 PNG 저장</button>
+      <button class="btn btn--lg" id="copyResult" type="button">🔗 결과 링크 복사</button>
+    </div>
+    <div class="share-box">
+      <input class="input" id="shareUrl" type="text" readonly aria-label="공유 링크" />
+      <button class="btn" id="copyResult2" type="button">복사</button>
+    </div>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="btn btn--ghost" id="restartBtn" type="button">처음부터 다시</button>
+      <a class="btn btn--ghost" href="/">다른 콘텐츠 보기</a>
+    </div>
+  </section>
+
+  <footer class="foot"><span>💘 <b>우리 둘 찐궁합</b></span><span>답변은 서버에 저장되지 않습니다 · 재미로만 봐 주세요</span></footer>
+</main>
+
+<script type="module" src="/couple/app.js"></script>
+</body>
+</html>

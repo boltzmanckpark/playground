@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>2026 연말 결산 · 올해의 내 영수증 | 바이럴 놀이터</title>
+<meta name="description" content="올해 쓴 돈, 야근, 카페인, 운동까지. 8개 항목으로 뽑는 2026 연말 결산 영수증." />
+<meta name="theme-color" content="#0f0821" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236EF3B6'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle'%3E%F0%9F%A7%BE%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/assets/css/base.css" />
+<link rel="stylesheet" href="/receipt/receipt.css" />
+</head>
+<body>
+<div class="topbar">
+  <div class="shell topbar__in">
+    <a class="backlink" id="vp-back" href="/">← 놀이터</a>
+    <a class="brand" href="/"><span class="brand__mark" aria-hidden="true">✨</span>바이럴 놀이터</a>
+    <nav class="topnav" aria-label="빠른 전환">
+      <a href="/receipt/" class="is-active">🧾 영수증</a>
+      <a href="/couple/">💘 궁합</a>
+      <a href="/personality/">🎭 성격</a>
+      <a href="/brainrot/">🧠 뇌구조</a>
+    </nav>
+  </div>
+</div>
+
+<main class="page shell shell--narrow">
+  <header class="apphead">
+    <span class="apphead__eyebrow">🧾 01 · 2026 연말 결산</span>
+    <h1>올해의 내 영수증</h1>
+    <p>올해 당신이 어디에 얼마나 쏟아부었는지, 감열지 영수증으로 뽑아 드립니다. 슬라이더만 움직이면 끝 — 총평과 내년 행운 쿠폰까지.</p>
+  </header>
+
+  <!-- 입력 -->
+  <section id="formView" class="stack">
+    <div class="panel">
+      <label class="field" for="nickname">
+        <span class="field__label">영수증에 찍힐 이름</span>
+        <input id="nickname" class="input" type="text" maxlength="12" placeholder="예: 하늘" autocomplete="nickname" />
+      </label>
+      <div id="sliders" class="sliders"></div>
+    </div>
+
+    <div class="panel">
+      <p class="panel__desc" style="margin:0 0 10px">숫자를 고민하지 말고 감으로 끌어 보세요. 영수증은 그럴싸하게 계산해 드립니다.</p>
+      <div class="btn-row">
+        <button class="btn btn--ghost" id="randomFill" type="button">🎲 랜덤으로 채우기</button>
+        <button class="btn btn--primary btn--lg" id="makeReceipt" type="button">영수증 발행하기 →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 결과 -->
+  <section id="resultView" class="hidden">
+    <div id="sharedBanner" class="shared-banner hidden"></div>
+
+    <div class="receipt-wrap">
+      <article class="receipt" id="receipt">
+        <div class="receipt__top">
+          <div class="receipt__brand">2026 YEAR-END RECEIPT</div>
+          <h2>올해의 내 영수증</h2>
+          <div class="receipt__meta">
+            <span>고객 <b id="rcpName">-</b></span>
+            <span>발행 2026.12.31</span>
+          </div>
+        </div>
+        <div class="dash"></div>
+        <ul class="receipt__items" id="rcpItems"></ul>
+        <div class="dash"></div>
+        <div class="receipt__total">
+          <span>합계 <small>2026 총지출</small></span>
+          <b id="rcpTotal">₩ 0</b>
+        </div>
+        <div class="receipt__verdict">
+          <span class="k">2026 올해의 한 줄 총평</span>
+          <p id="rcpVerdict"></p>
+        </div>
+        <div class="receipt__coupon">
+          <span class="coupon__stamp">COUPON</span>
+          <span class="coupon__k">내년 행운 쿠폰</span>
+          <strong id="rcpCoupon"></strong>
+          <span class="coupon__until">유효기간 2027.12.31까지 · 1인 1매</span>
+        </div>
+        <div class="receipt__barcode" id="rcpBarcode" aria-hidden="true"></div>
+        <div class="receipt__no"><span id="rcpNo">NO. 2026-000000</span><span>바이럴 놀이터</span></div>
+      </article>
+    </div>
+
+    <div class="result-actions">
+      <button class="btn btn--primary btn--lg" id="savePng" type="button">🖼 PNG 카드 저장</button>
+      <button class="btn btn--lg" id="copyLink" type="button">🔗 링크 복사</button>
+    </div>
+    <div class="share-box">
+      <input class="input" id="shareUrl" type="text" readonly aria-label="공유 링크" />
+      <button class="btn" id="copyLink2" type="button">복사</button>
+    </div>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="btn btn--ghost" id="againBtn" type="button">다시 뽑기</button>
+      <a class="btn btn--ghost" href="/">다른 콘텐츠 보기</a>
+    </div>
+    <p class="note" style="margin-top:12px">이미지는 1080×1920 PNG로 저장됩니다. 스토리·카톡에 바로 올리세요.</p>
+  </section>
+
+  <footer class="foot"><span>🧾 <b>올해의 내 영수증</b></span><span>재미로 보는 결산입니다 · 실제 지출과 다를 수 있어요</span></footer>
+</main>
+
+<div id="cardHolder" hidden></div>
+<script type="module" src="/receipt/app.js"></script>
+</body>
+</html>

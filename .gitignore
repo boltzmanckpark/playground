@@ -1,0 +1,22 @@
+# 배포 도구 산출물 (Vercel 토큰·프로젝트 ID 포함)
+.vercel/
+
+# 의존성
+node_modules/
+
+# 검증 산출물
+screenshots/
+e2e-result.json
+e2e-live-result.json
+*.log
+
+# 환경 변수·시크릿
+.env
+.env.*
+!.env.example
+
+# OS/에디터
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

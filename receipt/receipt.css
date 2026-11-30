@@ -1,0 +1,320 @@
+/* 2026 영수증 */
+:root {
+  --accent: #6ef3b6;
+  --tint: rgba(110, 243, 182, 0.14);
+  --paper: #fdfaf2;
+}
+
+.apphead__eyebrow {
+  color: var(--mint);
+}
+
+/* ---------- 슬라이더 ---------- */
+.sliders {
+  display: grid;
+  gap: 15px;
+  margin-top: 6px;
+}
+.slider-row {
+  display: grid;
+  gap: 7px;
+  padding: 11px 12px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.slider-row__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.slider-row__emoji {
+  font-size: 17px;
+  flex: 0 0 auto;
+}
+.slider-row__label {
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.slider-row__value {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--mint);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.slider-row__amount {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 26px;
+  background: transparent;
+  margin: 0;
+  cursor: pointer;
+  display: block;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    #6ef3b6 0%,
+    #6ef3b6 var(--p, 50%),
+    rgba(255, 255, 255, 0.14) var(--p, 50%),
+    rgba(255, 255, 255, 0.14) 100%
+  );
+}
+input[type="range"]::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+input[type="range"]::-moz-range-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: #6ef3b6;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #6ef3b6;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid #6ef3b6;
+}
+input[type="range"]:focus-visible {
+  outline: 2px solid #6ef3b6;
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+/* ---------- 공유 배너 ---------- */
+.shared-banner {
+  margin: 0 0 12px;
+  padding: 12px 15px;
+  border-radius: 15px;
+  background: rgba(110, 243, 182, 0.12);
+  border: 1px solid rgba(110, 243, 182, 0.4);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #d6ffe9;
+}
+
+/* ---------- 영수증 종이 ---------- */
+.receipt-wrap {
+  padding: 10px 4px 26px;
+  display: flex;
+  justify-content: center;
+}
+.receipt {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  background: var(--paper);
+  color: #191919;
+  border-radius: 3px;
+  padding: 26px 22px 30px;
+  font-family: "Noto Sans Mono CJK KR", "D2Coding", "Courier New", monospace;
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55), 0 2px 0 rgba(255, 255, 255, 0.5) inset;
+  animation: paperIn 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes paperIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px) rotate(-0.6deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.receipt::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -9px;
+  height: 10px;
+  background: repeating-conic-gradient(from 135deg at 50% 0, var(--paper) 0 90deg, transparent 0 180deg);
+  background-size: 18px 10px;
+}
+.receipt__brand {
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 0.32em;
+  color: #8a8a8a;
+}
+.receipt h2 {
+  text-align: center;
+  font-size: clamp(19px, 5.4vw, 23px);
+  margin: 7px 0 12px;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+}
+.receipt__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+  color: #444;
+}
+.receipt__meta b {
+  font-weight: 700;
+}
+.dash {
+  border-top: 1px dashed #b9b3a6;
+  margin: 12px 0;
+}
+.receipt__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+.rcp-item__line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.rcp-item__name {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.rcp-item__leader {
+  flex: 1;
+  border-bottom: 1px dotted #b0aa9d;
+  transform: translateY(-3px);
+  min-width: 8px;
+}
+.rcp-item__amount {
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rcp-item__note {
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: #6d675c;
+  margin: 2px 0 0;
+  font-family: var(--font);
+}
+.receipt__total {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.receipt__total small {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  color: #8d877a;
+}
+.receipt__total b {
+  font-size: clamp(21px, 6vw, 26px);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.receipt__verdict {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #ddd6c8;
+  background: #f6f1e5;
+  border-radius: 4px;
+}
+.receipt__verdict .k {
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: #8a8375;
+}
+.receipt__verdict p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  font-family: var(--font);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.receipt__coupon {
+  position: relative;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1.5px dashed #a99f8b;
+  border-radius: 6px;
+  display: grid;
+  gap: 3px;
+  overflow: hidden;
+}
+.coupon__stamp {
+  position: absolute;
+  right: -10px;
+  top: 8px;
+  transform: rotate(-14deg);
+  font-size: 8px;
+  letter-spacing: 0.2em;
+  color: #c9483c;
+  border: 1px solid #c9483c;
+  border-radius: 3px;
+  padding: 2px 6px;
+  opacity: 0.75;
+}
+.coupon__k {
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: #8a8375;
+}
+.receipt__coupon strong {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  font-family: var(--font);
+}
+.coupon__until {
+  font-size: 9.5px;
+  color: #8a8375;
+}
+.receipt__barcode {
+  height: 44px;
+  margin: 16px auto 6px;
+  max-width: 300px;
+}
+.receipt__no {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: #7f7a6f;
+}
+
+@media (max-width: 380px) {
+  .receipt {
+    padding: 22px 16px 26px;
+  }
+  .rcp-item__line {
+    font-size: 11.5px;
+  }
+}

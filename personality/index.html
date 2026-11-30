@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>팩폭 성격·유형 테스트 | 바이럴 놀이터</title>
+<meta name="description" content="12문항으로 알아보는 8가지 캐릭터 유형. 팩폭 특징과 찰떡 궁합·상극까지." />
+<meta name="theme-color" content="#0f0821" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23B49CFF'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle'%3E%F0%9F%8E%AD%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/assets/css/base.css" />
+<link rel="stylesheet" href="/personality/personality.css" />
+</head>
+<body>
+<div class="topbar">
+  <div class="shell topbar__in">
+    <a class="backlink" id="vp-back" href="/">← 놀이터</a>
+    <a class="brand" href="/"><span class="brand__mark" aria-hidden="true">✨</span>바이럴 놀이터</a>
+    <nav class="topnav" aria-label="빠른 전환">
+      <a href="/receipt/">🧾 영수증</a>
+      <a href="/couple/">💘 궁합</a>
+      <a href="/personality/" class="is-active">🎭 성격</a>
+      <a href="/brainrot/">🧠 뇌구조</a>
+    </nav>
+  </div>
+</div>
+
+<main class="page shell shell--narrow">
+  <header class="apphead">
+    <span class="apphead__eyebrow">🎭 03 · 팩폭 성격 테스트</span>
+    <h1>당신은 어떤 캐릭터인가요?</h1>
+    <p>12문항, 1분이면 끝. 8가지 입체 캐릭터 중 당신의 유형과 팩폭 특징 4개, 찰떡 궁합·상극까지 뽑아 드립니다.</p>
+  </header>
+
+  <!-- 시작 -->
+  <section id="introView" class="stack">
+    <div class="panel">
+      <label class="field" for="pname">
+        <span class="field__label">결과 카드에 넣을 이름 (선택)</span>
+        <input id="pname" class="input" type="text" maxlength="10" placeholder="예: 하늘" />
+      </label>
+      <div class="intro-chips">
+        <span class="intro-chip">12문항</span>
+        <span class="intro-chip">8유형</span>
+        <span class="intro-chip">약 1분</span>
+        <span class="intro-chip">팩폭 주의</span>
+      </div>
+      <button class="btn btn--primary btn--lg btn--block" id="startBtn" type="button">내 유형 알아보기 →</button>
+    </div>
+    <div class="panel">
+      <h2 class="panel__title">이런 걸 알 수 있어요</h2>
+      <ul class="bullets note">
+        <li>당신의 캐릭터 유형과 한 줄 정의</li>
+        <li>주변에서 “그거 완전 너야” 소리 들을 팩폭 특징 4개</li>
+        <li>찰떡 궁합 유형과 상극 유형</li>
+        <li>스토리에 올릴 수 있는 세로형 결과 카드</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 퀴즈 -->
+  <section id="quizView" class="hidden">
+    <div class="quiz-top">
+      <button class="btn btn--sm btn--ghost" id="quizBack" type="button">← 이전</button>
+      <span class="quiz-top__who" id="quizWho">질문</span>
+      <span class="quiz-top__count" id="quizCount">1 / 12</span>
+    </div>
+    <div class="progress">
+      <div class="progress__bar"><div class="progress__fill" id="qFill"></div></div>
+      <span class="progress__label" id="qPct">8%</span>
+    </div>
+    <div class="q-card" id="qCard">
+      <span class="q-card__no" id="qNo">Q1</span>
+      <h2 id="qText"></h2>
+      <div class="q-opts" id="qOpts"></div>
+    </div>
+    <p class="note center" style="margin-top:12px">너무 고민하지 말고, 첫 느낌으로 골라 주세요.</p>
+  </section>
+
+  <!-- 결과 -->
+  <section id="resultView" class="hidden">
+    <div id="resultBanner" class="result-banner hidden"></div>
+
+    <div class="type-card" id="typeCard">
+      <div class="type-card__art" id="typeArt"></div>
+      <span class="type-card__kicker">당신의 유형</span>
+      <h1 id="typeName">-</h1>
+      <p id="typeTagline">-</p>
+      <div class="type-quote" id="typeOne"></div>
+      <div class="type-meter" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel__title">이건 좀 소름 돋는 팩폭</h2>
+      <ul class="features" id="features"></ul>
+    </div>
+
+    <div class="match-grid">
+      <div class="match match--best">
+        <span class="match__k">💚 찰떡 궁합</span>
+        <div class="match__art" id="bestArt"></div>
+        <b id="bestName">-</b>
+        <p id="bestDesc"></p>
+      </div>
+      <div class="match match--worst">
+        <span class="match__k">💥 상극</span>
+        <div class="match__art" id="worstArt"></div>
+        <b id="worstName">-</b>
+        <p id="worstDesc"></p>
+      </div>
+    </div>
+
+    <div class="result-actions">
+      <button class="btn btn--primary btn--lg" id="savePng" type="button">🖼 결과 카드 PNG 저장</button>
+      <button class="btn btn--lg" id="copyLink" type="button">🔗 결과 링크 복사</button>
+    </div>
+    <div class="share-box">
+      <input class="input" id="shareUrl" type="text" readonly aria-label="공유 링크" />
+      <button class="btn" id="copyLink2" type="button">복사</button>
+    </div>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="btn btn--ghost" id="againBtn" type="button">다시 테스트</button>
+      <a class="btn btn--ghost" href="/">다른 콘텐츠 보기</a>
+    </div>
+    <p class="note" style="margin-top:12px">세로형 1080×1920 카드로 저장돼요. 스토리에 딱 맞는 비율입니다.</p>
+  </section>
+
+  <footer class="foot"><span>🎭 <b>팩폭 성격 테스트</b></span><span>재미로 보는 테스트입니다 · 정답은 없어요</span></footer>
+</main>
+
+<script type="module" src="/personality/app.js"></script>
+</body>
+</html>

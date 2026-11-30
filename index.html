@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>바이럴 놀이터 — 친구한테 보내면 답장 오는 것들</title>
+<meta name="description" content="2026 연말 영수증, 2인 찐궁합, 팩폭 성격 테스트, 뇌구조 밈까지. 결과는 이미지로 저장하고 링크로 친구에게 보내세요." />
+<meta name="theme-color" content="#0f0821" />
+<meta property="og:title" content="바이럴 놀이터" />
+<meta property="og:description" content="친구한테 보내면 답장 오는 4가지 테스트" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23b49cff'/%3E%3Ctext x='32' y='45' font-size='34' text-anchor='middle'%3E%E2%9C%A8%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/assets/css/base.css" />
+</head>
+<body>
+<div class="topbar">
+  <div class="shell topbar__in">
+    <a class="brand" href="/">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#140c26" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l2.4 6.1 6.1 2.4-6.1 2.4L12 19.5l-2.4-6.1L3.5 11l6.1-2.4z"/></svg>
+      </span>
+      바이럴 놀이터
+    </a>
+    <nav class="topnav" aria-label="빠른 전환">
+      <a href="/receipt/">🧾 영수증</a>
+      <a href="/couple/">💘 궁합</a>
+      <a href="/personality/">🎭 성격</a>
+      <a href="/brainrot/">🧠 뇌구조</a>
+    </nav>
+  </div>
+</div>
+
+<main class="page shell">
+  <section class="hero">
+    <div class="hero__copy">
+      <span class="hero__kicker">✨ 오늘의 밈 4종 · 전부 무료</span>
+      <h1>친구한테 보내면<br /><em>답장 오는 것들.</em></h1>
+      <p>연말 영수증부터 2인 궁합, 팩폭 성격 테스트, 뇌구조 밈까지. 30초면 끝나고 결과는 <b>이미지로 저장</b>되거나 <b>링크로</b> 바로 공유됩니다.</p>
+      <div class="hero__stats">
+        <span class="hero__stat"><b id="statApps">4</b>개 콘텐츠</span>
+        <span class="hero__stat"><b>0원</b> 회원가입 없이</span>
+        <span class="hero__stat"><b>1080px</b> 고해상도 저장</span>
+      </div>
+    </div>
+    <div class="hero__art" aria-hidden="true">
+      <div class="mini mini--1"><span class="mini__emoji">💘</span><b>92%</b><span class="mini__cap">운명급 찐궁합</span></div>
+      <div class="mini mini--2"><span class="mini__emoji">🧾</span><b>₩21,332,000</b><span class="mini__cap">2026 총지출</span></div>
+      <div class="mini mini--3"><span class="mini__emoji">🧠</span><b>뇌의 92%</b><span class="mini__cap">“연말정산”</span></div>
+      <div class="mini mini--4"><span class="mini__emoji">🎭</span><b>츤데레 고양이</b><span class="mini__cap">무관심한 척 다 챙김</span></div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="pickTitle">
+    <div class="section__head">
+      <h2 id="pickTitle">오늘 뭐로 놀까?</h2>
+      <span>마음에 드는 걸 골라 시작</span>
+      <button class="btn btn--sm btn--ghost spacer" id="randomBtn" type="button">🎲 랜덤으로 놀기</button>
+    </div>
+    <div class="game-grid" id="grid"></div>
+  </section>
+
+  <section class="section" aria-labelledby="recentTitle">
+    <div class="section__head">
+      <h2 id="recentTitle">최근 내가 해본 결과</h2>
+      <span id="recentCount">아직 없음</span>
+      <button class="btn btn--sm btn--ghost spacer hidden" id="clearRecent" type="button">기록 지우기</button>
+    </div>
+    <div class="recent" id="recentList"></div>
+  </section>
+
+  <section class="section" aria-labelledby="howTitle">
+    <div class="section__head"><h2 id="howTitle">이렇게 쓰면 됩니다</h2></div>
+    <div class="panel">
+      <div class="stack">
+        <p class="note" style="margin:0">
+          1. 위에서 콘텐츠 하나를 고르고 질문에 답합니다.<br />
+          2. 결과 화면에서 <b>‘PNG 카드 저장’</b>을 누르면 1080px 고해상도 이미지가 내려받아집니다. 인스타 스토리·카톡에 그대로 올리면 끝.<br />
+          3. <b>‘링크 복사’</b>를 누르면 내 결과가 그대로 담긴 주소가 복사됩니다. 친구가 열면 같은 결과를 보고, 궁합 테스트는 친구가 직접 답해서 진짜 점수가 나옵니다.<br />
+          4. 최근 결과는 이 브라우저에만 조용히 저장됩니다. 서버로 아무것도 보내지 않아요.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span><b>바이럴 놀이터</b> · 외부 라이브러리 0개 · 모든 처리는 브라우저에서</span>
+    <span>결과는 재미로만 봐 주세요 🙃</span>
+  </footer>
+</main>
+
+<script type="module" src="/assets/js/hub.js"></script>
+</body>
+</html>
