@@ -1,10 +1,8 @@
 /* 바이럴 놀이터 — 공통 유틸 (외부 의존성 0) */
 
 export const CATEGORIES = {
-  all: { key: 'all', label: '전체', emoji: '🎡' },
-  record: { key: 'record', label: '기록·경쟁', emoji: '🔥' },
-  social: { key: 'social', label: '커플·친구', emoji: '💘' },
-  test: { key: 'test', label: '테스트·밈', emoji: '🎭' },
+  game: { key: 'game', label: '경쟁·도전 게임', emoji: '🎮' },
+  test: { key: 'test', label: '심리테스트 & 밈', emoji: '🔮' },
 };
 
 export const APPS = {
@@ -19,6 +17,8 @@ export const APPS = {
     accent: '#6EF3B6',
     tint: 'rgba(110,243,182,.14)',
     category: 'test',
+    section: 'test',
+    group: 'sense',
     tags: ['#연말정산', '#팩폭', '#감열지'],
     cta: '영수증 뽑기',
   },
@@ -32,7 +32,9 @@ export const APPS = {
     badge: 'HOT',
     accent: '#FF7BA9',
     tint: 'rgba(255,123,169,.14)',
-    category: 'social',
+    category: 'test',
+    section: 'test',
+    group: 'love',
     tags: ['#2인참여', '#초대링크', '#썸'],
     cta: '궁합 보기',
   },
@@ -47,6 +49,8 @@ export const APPS = {
     accent: '#B49CFF',
     tint: 'rgba(180,156,255,.16)',
     category: 'test',
+    section: 'test',
+    group: 'self',
     tags: ['#12문항', '#8유형', '#찰떡궁합'],
     cta: '테스트 시작',
   },
@@ -61,6 +65,8 @@ export const APPS = {
     accent: '#FFC542',
     tint: 'rgba(255,197,66,.16)',
     category: 'test',
+    section: 'test',
+    group: 'sense',
     tags: ['#뇌구조', '#전생직업', '#행운템'],
     cta: '밈 만들기',
   },
@@ -75,6 +81,8 @@ export const APPS = {
     accent: '#6CC8FF',
     tint: 'rgba(108,200,255,.16)',
     category: 'record',
+    section: 'game',
+    group: 'record',
     tags: ['#5라운드', '#ms', '#상위%'],
     cta: '측정하기',
     unit: 'ms',
@@ -92,6 +100,8 @@ export const APPS = {
     accent: '#FF6BD6',
     tint: 'rgba(255,107,214,.16)',
     category: 'record',
+    section: 'game',
+    group: 'record',
     tags: ['#60초', '#타임어택', '#눈나이'],
     cta: '색감 측정',
     unit: '단계',
@@ -109,6 +119,8 @@ export const APPS = {
     accent: '#6EF3B6',
     tint: 'rgba(110,243,182,.16)',
     category: 'record',
+    section: 'game',
+    group: 'record',
     tags: ['#0.01초', '#블라인드', '#3회'],
     cta: '10초 맞추기',
     unit: 'ms',
@@ -126,6 +138,8 @@ export const APPS = {
     accent: '#B49CFF',
     tint: 'rgba(180,156,255,.16)',
     category: 'record',
+    section: 'game',
+    group: 'record',
     tags: ['#자릿수', '#두뇌나이', '#상위%'],
     cta: '기억력 측정',
     unit: '자리',
@@ -143,6 +157,8 @@ export const APPS = {
     accent: '#FFC542',
     tint: 'rgba(255,197,66,.16)',
     category: 'record',
+    section: 'game',
+    group: 'record',
     tags: ['#연승', '#1/2^N', '#명예의전당'],
     cta: '연승 도전',
     unit: '연승',
@@ -160,6 +176,8 @@ export const APPS = {
     accent: '#FF9F45',
     tint: 'rgba(255,159,69,.16)',
     category: 'social',
+    section: 'game',
+    group: 'battle',
     tags: ['#출제', '#채점', '#성적표'],
     cta: '모의고사 만들기',
     unit: '점',
@@ -177,6 +195,8 @@ export const APPS = {
     accent: '#C0F06B',
     tint: 'rgba(192,240,107,.16)',
     category: 'social',
+    section: 'game',
+    group: 'battle',
     tags: ['#10문항', '#성향분석', '#일치율'],
     cta: '밸런스 시작',
     unit: '%',
@@ -187,8 +207,8 @@ export const APPS = {
 
 export const APP_ORDER = [
   'reaction', 'color', 'stopwatch', 'memory', 'luck',
-  'couple', 'quiz', 'balance',
-  'receipt', 'personality', 'brainrot',
+  'quiz', 'balance',
+  'couple', 'personality', 'receipt', 'brainrot',
 ];
 
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -287,6 +307,34 @@ export function saveRecent(entry) {
 export function clearRecent() {
   try {
     localStorage.removeItem(RECENT_KEY);
+  } catch (e) {
+    /* noop */
+  }
+}
+
+/* ---------- 심리테스트 결과 보관함 ---------- */
+const PSYCHE_KEY = 'vp:psyche:v1';
+export function getPsyche() {
+  try {
+    const list = JSON.parse(localStorage.getItem(PSYCHE_KEY) || '[]');
+    return Array.isArray(list) ? list.filter((it) => it && it.slug) : [];
+  } catch (e) {
+    return [];
+  }
+}
+/** 같은 테스트는 마지막 결과로 갱신하고, 최대 12종을 보관한다. */
+export function savePsyche(entry) {
+  try {
+    const list = getPsyche().filter((it) => it.slug !== entry.slug);
+    list.unshift({ ...entry, at: Date.now() });
+    localStorage.setItem(PSYCHE_KEY, JSON.stringify(list.slice(0, 12)));
+  } catch (e) {
+    /* 저장 실패해도 앱은 계속 */
+  }
+}
+export function clearPsyche() {
+  try {
+    localStorage.removeItem(PSYCHE_KEY);
   } catch (e) {
     /* noop */
   }

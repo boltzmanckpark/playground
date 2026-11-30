@@ -48,12 +48,19 @@ const PAGES = [
   ['/stopwatch/', 'window.__stopwatchReady === true'],
   ['/memory/', 'window.__memoryReady === true'],
   ['/luck/', 'window.__luckReady === true'],
-  ['/couple/', 'window.__coupleReady === true'],
   ['/quiz/', 'window.__quizReady === true'],
   ['/balance/', 'window.__balanceReady === true'],
+  ['/couple/', 'window.__coupleReady === true'],
   ['/receipt/', 'window.__receiptReady === true'],
   ['/personality/', 'window.__stage === "intro"'],
   ['/brainrot/', 'window.__stage === "form"'],
+  ['/test/love/', 'window.__psycheReady === true'],
+  ['/test/work/', 'window.__psycheReady === true'],
+  ['/test/money/', 'window.__psycheReady === true'],
+  ['/test/sense/', 'window.__psycheReady === true'],
+  ['/test/chat/', 'window.__psycheReady === true'],
+  ['/test/survival/', 'window.__psycheReady === true'],
+  ['/test/fate/', 'window.__psycheReady === true'],
 ];
 
 async function main() {

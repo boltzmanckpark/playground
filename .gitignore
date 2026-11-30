@@ -21,3 +21,6 @@ Thumbs.db
 .idea/
 .vscode/
 .vercel
+
+# Vercel 임시 프로젝트 백업(토큰 포함)
+.vercel.*

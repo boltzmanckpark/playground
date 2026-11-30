@@ -3,3 +3,5 @@ scripts/
 *e2e*-result.json
 *e2e-all-result.json
 README.md
+.vercel.*
+*.log

@@ -193,6 +193,8 @@ async function main() {
     chrome,
     [
       '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage',
+      '--disable-vulkan', '--disable-features=Vulkan', '--use-gl=angle', '--use-angle=swiftshader',
+      '--disable-gpu-rasterization', '--disable-lcd-text',
       '--hide-scrollbars', '--mute-audio', '--no-first-run', '--disable-extensions',
       `--user-data-dir=${userDir}`, `--remote-debugging-port=${PORT}`, 'about:blank',
     ],
@@ -232,7 +234,7 @@ async function main() {
         });
       }
       if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
-        report.consoleErrors.push({ kind: 'log', text: msg.params.entry.text });
+        report.consoleErrors.push({ kind: 'log', text: msg.params.entry.text, url: msg.params.entry.url || '' });
       }
     });
 
@@ -252,7 +254,19 @@ async function main() {
         await evalJs(cdp, "(() => { const t = document.querySelector('#vp-toast'); if (t) t.classList.remove('is-on'); })()");
         await sleep(160);
       } catch (e) { /* noop */ }
-      const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+      let data = null;
+      for (let i = 0; i < 4 && !data; i += 1) {
+        try {
+          data = (await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data;
+        } catch (e) {
+          await sleep(700);
+        }
+      }
+      if (!data) {
+        report.screenshotFailures = (report.screenshotFailures || 0) + 1;
+        console.log(`  ! 스크린샷 생략: ${name}`);
+        return null;
+      }
       const file = path.join(SHOTS, `${name}.png`);
       fs.writeFileSync(file, Buffer.from(data, 'base64'));
       report.screenshots.push(file);
@@ -270,7 +284,9 @@ async function main() {
     }
 
     let viewPrefix = '';
+    const CAPTURE_PLAY = process.env.CAPTURE_PLAY === '1';
     async function playShot(name) {
+      if (!CAPTURE_PLAY) return;
       await sleep(180);
       if (viewPrefix) await shot(`${viewPrefix}-play-${name}`);
     }
@@ -328,6 +344,7 @@ async function main() {
         return;
       }
       report.downloads.push(dl.file);
+      await sleep(450);
       const ok = dl.info && dl.info.width === expectW && dl.info.height === expectH && dl.size > 5000;
       check(
         `[${label}] ${app} PNG 실제 다운로드`,
@@ -517,31 +534,284 @@ async function main() {
       await nav(`${base}/`);
       await waitFor('window.__vpReady === true', 15000, 'hub ready');
       const hub = await evalJs(cdp, `(() => ({
-        cards: document.querySelectorAll('.game-card').length,
-        nav: document.querySelectorAll('.topnav a').length,
-        chips: document.querySelectorAll('#filterChips .chip').length,
-        hot: document.querySelectorAll('.badge--hot').length,
-        newbie: document.querySelectorAll('.badge--new').length,
-        trophies: window.__hub.trophies,
-        stat: document.querySelector('#statApps').textContent,
+        games: document.querySelectorAll('#gameGrid .game-card').length,
+        tests: document.querySelectorAll('#testGrid .game-card').length,
+        nav: document.querySelectorAll('.topnav a[data-nav]').length,
+        gchips: document.querySelectorAll('#gameChips .chip').length,
+        tchips: document.querySelectorAll('#testChips .chip').length,
+        arts: document.querySelectorAll('#testGrid .game-card__emoji--art').length,
+        portals: document.querySelectorAll('.portal-card').length,
+        statApps: document.querySelector('#statApps').textContent,
+        statGames: document.querySelector('#statGames').textContent,
+        statTests: document.querySelector('#statTests').textContent,
+        view: window.__hub.view,
+        secGame: !document.getElementById('secGame').classList.contains('is-hidden'),
+        secTest: !document.getElementById('secTest').classList.contains('is-hidden'),
       }))()`);
-      check(`[${T}] 허브 콘텐츠 카드 ${hub.cards}개`, hub.cards === 11, `HOT ${hub.hot} / NEW ${hub.newbie} / 필터 ${hub.chips}개`);
-      check(`[${T}] 허브 카테고리 네비 4개`, hub.nav === 4, `${hub.nav}개`);
+      check(`[${T}] 허브 게임 카드 7개 · 심리테스트 카드 11개`, hub.games === 7 && hub.tests === 11, `게임 ${hub.games} / 테스트 ${hub.tests} (엠블럼 ${hub.arts})`);
+      check(`[${T}] 허브 통계 18 · 7 · 11`, hub.statApps === '18' && hub.statGames === '7' && hub.statTests === '11', `${hub.statApps}/${hub.statGames}/${hub.statTests}`);
+      check(`[${T}] 허브 네비 4 · 필터 게임3/테스트6 · 입구 2`, hub.nav === 4 && hub.gchips === 3 && hub.tchips === 6 && hub.portals === 2, `nav ${hub.nav} · chips ${hub.gchips}/${hub.tchips} · portal ${hub.portals}`);
+      check(`[${T}] 허브 두 섹션 동시 노출`, hub.secGame && hub.secTest, `game ${hub.secGame} / test ${hub.secTest}`);
 
-      const filtered = {};
-      for (const key of ['record', 'social', 'test']) {
-        await evalJs(cdp, `document.querySelector('#filterChips .chip[data-filter="${key}"]').click()`);
-        await sleep(200);
-        filtered[key] = await evalJs(cdp, `({ cards: document.querySelectorAll('.game-card').length, cats: [...document.querySelectorAll('.game-card')].every((el) => el.dataset.category === '${key}') })`);
+      const gFiltered = {};
+      for (const key of ['record', 'battle', 'all']) {
+        await evalJs(cdp, `document.querySelector('#gameChips .chip[data-gfilter="${key}"]').click()`);
+        await sleep(160);
+        gFiltered[key] = await evalJs(cdp, `({ n: document.querySelectorAll('#gameGrid .game-card').length, ok: [...document.querySelectorAll('#gameGrid .game-card')].every((el) => el.dataset.app) })`);
       }
-      await evalJs(cdp, `document.querySelector('#filterChips .chip[data-filter="all"]').click()`);
-      await sleep(200);
       check(
-        `[${T}] 허브 카테고리 필터 (🔥5 · 💘3 · 🎭3)`,
-        filtered.record.cards === 5 && filtered.record.cats && filtered.social.cards === 3 && filtered.social.cats && filtered.test.cards === 3 && filtered.test.cats,
-        `기록 ${filtered.record.cards} / 커플 ${filtered.social.cards} / 테스트 ${filtered.test.cards}`
+        `[${T}] 게임 필터 (기록5 · 배틀2 · 전체7)`,
+        gFiltered.record.n === 5 && gFiltered.battle.n === 2 && gFiltered.all.n === 7,
+        `${gFiltered.record.n}/${gFiltered.battle.n}/${gFiltered.all.n}`
       );
+
+      const tFiltered = {};
+      for (const key of ['self', 'love', 'daily', 'sense', 'relation', 'all']) {
+        await evalJs(cdp, `document.querySelector('#testChips .chip[data-tfilter="${key}"]').click()`);
+        await sleep(160);
+        tFiltered[key] = await evalJs(cdp, `document.querySelectorAll('#testGrid .game-card').length`);
+      }
+      check(
+        `[${T}] 심리테스트 필터 (성격2 · 연애2 · 현생2 · 감성3 · 관계2 · 전체11)`,
+        tFiltered.self === 2 && tFiltered.love === 2 && tFiltered.daily === 2 && tFiltered.sense === 3 && tFiltered.relation === 2 && tFiltered.all === 11,
+        `${tFiltered.self}/${tFiltered.love}/${tFiltered.daily}/${tFiltered.sense}/${tFiltered.relation}/${tFiltered.all}`
+      );
+
+      await evalJs(cdp, `document.querySelector('.topnav a[data-nav="game"]').click()`);
+      await sleep(320);
+      const onlyGame = await evalJs(cdp, `({ g: !document.getElementById('secGame').classList.contains('is-hidden'), t: !document.getElementById('secTest').classList.contains('is-hidden'), v: window.__hub.view })`);
+      await evalJs(cdp, `document.querySelector('.topnav a[data-nav="test"]').click()`);
+      await sleep(320);
+      const onlyTest = await evalJs(cdp, `({ g: !document.getElementById('secGame').classList.contains('is-hidden'), t: !document.getElementById('secTest').classList.contains('is-hidden'), v: window.__hub.view })`);
+      check(
+        `[${T}] 상단 네비로 섹션 분리 (게임만 / 테스트만)`,
+        onlyGame.g && !onlyGame.t && onlyGame.v === 'game' && !onlyTest.g && onlyTest.t && onlyTest.v === 'test',
+        `게임보기 ${onlyGame.g}/${onlyGame.t} · 테스트보기 ${onlyTest.g}/${onlyTest.t}`
+      );
+      await evalJs(cdp, `document.querySelector('.topnav a[data-nav="all"]').click()`);
+      await sleep(280);
       return hub;
+    }
+
+    /* ---------------- 심리테스트 (신규 7종) ---------------- */
+    const PSYCHO = [
+      ['love', '민수'], ['work', '영희'], ['money', '하늘'], ['sense', '지우'],
+      ['chat', '민수'], ['survival', '영희'], ['fate', '하늘'],
+    ];
+
+    async function dataIntegrity(T) {
+      const res = await evalJs(cdp, `(async () => {
+        const m = await import('/assets/js/psycho-data.js');
+        const eng = await import('/assets/js/psycho.js');
+        const out = { tests: m.TEST_ORDER.length, problems: [], dist: {} };
+        for (const slug of m.TEST_ORDER) {
+          const t = m.TESTS[slug];
+          const keys = Object.keys(t.types);
+          if (keys.length < 8) out.problems.push(slug + ': 유형 ' + keys.length);
+          if (t.questions.length < 8 || t.questions.length > 12) out.problems.push(slug + ': 문항 ' + t.questions.length);
+          if (t.axes.length !== 4) out.problems.push(slug + ': 축 ' + t.axes.length);
+          const profiles = new Set();
+          keys.forEach((k) => {
+            const ty = t.types[k];
+            if (!ty.name || !ty.tagline || !ty.one || !ty.features || ty.features.length !== 4) out.problems.push(slug + '/' + k + ': 필드 누락');
+            if (!t.types[ty.best] || !t.types[ty.worst] || ty.best === ty.worst) out.problems.push(slug + '/' + k + ': 궁합 오류');
+            if (!ty.motif) out.problems.push(slug + '/' + k + ': 모티프 없음');
+            profiles.add((ty.profile || []).join(''));
+          });
+          if (profiles.size !== keys.length) out.problems.push(slug + ': 프로파일 중복');
+          const seen = {};
+          for (let i = 0; i < 3000; i += 1) {
+            const ans = t.questions.map(() => Math.floor(Math.random() * 3));
+            const r = eng.computeType(t, ans);
+            seen[r.key] = (seen[r.key] || 0) + 1;
+            if (r.axes.some((a) => a.pct < 0 || a.pct > 100)) out.problems.push(slug + ': 게이지 범위');
+          }
+          const reach = Object.keys(seen).length;
+          if (reach !== keys.length) out.problems.push(slug + ': 도달 유형 ' + reach + '/' + keys.length);
+          out.dist[slug] = reach;
+        }
+        return out;
+      })()`);
+      check(
+        `[${T}] 심리테스트 데이터 무결성 ${res.tests}종 (유형 8 · 문항 10 · 축 4 · 8유형 전부 도달)`,
+        res.tests === 7 && res.problems.length === 0,
+        res.problems.length ? res.problems.slice(0, 4).join(' | ') : JSON.stringify(res.dist)
+      );
+    }
+
+    async function playPsycho(slug, name, pattern = [0, 1, 2], { shotName = '' } = {}) {
+      await nav(`${base}/test/${slug}/`);
+      await waitFor('window.__psycheReady === true', 15000, `${slug} ready`);
+      const intro = await evalJs(cdp, `({
+        stage: window.__psyche.stage,
+        types: window.__psyche.types.length,
+        minis: document.querySelectorAll('#introArt .psy-mini').length,
+        art: document.querySelectorAll('#introArt .psy-mini svg').length,
+        bullets: document.querySelectorAll('#introBullets li').length,
+      })`);
+      await evalJs(cdp, `document.querySelector('#psyName').value = ${JSON.stringify(name)}; document.querySelector('#startBtn').click();`);
+      await waitFor('window.__psyche.stage === "quiz"', 10000, `${slug} quiz`);
+      const total = await evalJs(cdp, 'window.__psyche.types && document.querySelectorAll("#qOpts .q-opt").length');
+      const qTotal = await evalJs(cdp, 'document.querySelector("#quizCount").textContent');
+      if (shotName) await playShot(shotName);
+      for (let q = 0; q < 10; q += 1) {
+        const pick = pattern[q % pattern.length];
+        await evalJs(cdp, `(() => { const o = document.querySelectorAll('#qOpts .q-opt'); o[${pick} % o.length].click(); })()`);
+        await sleep(230);
+      }
+      await waitFor('window.__psyche.stage === "result"', 15000, `${slug} result`);
+      const st = await evalJs(cdp, `({
+        stage: window.__psyche.stage,
+        type: window.__psyche.type,
+        typeName: window.__psyche.typeName,
+        axes: window.__psyche.axes,
+        name: window.__psyche.name,
+        answered: window.__psyche.answered,
+        shareUrl: window.__psyche.shareUrl,
+        features: document.querySelectorAll('#features li').length,
+        gauges: document.querySelectorAll('#axesList .ax').length,
+        best: document.querySelector('#bestName').textContent,
+        worst: document.querySelector('#worstName').textContent,
+        art: document.querySelectorAll('#typeArt svg').length,
+        typeCardName: document.querySelector('#typeName').textContent,
+        url: location.search,
+      })`);
+      return { ...st, intro, total, qTotal };
+    }
+
+    async function psychoDesktop(T) {
+      await dataIntegrity(T);
+      const results = [];
+      for (const [slug, name] of PSYCHO) {
+        const r = await playPsycho(slug, name, [0, 1, 2], { shotName: results.length === 0 ? 'psy-quiz' : '' });
+        await waitCard(`psy-${slug}`);
+        check(
+          `[${T}] ${slug} 완주 · ${r.typeName} (게이지 ${r.gauges} · 팩폭 ${r.features})`,
+          r.stage === 'result' && r.type && r.typeName && r.gauges === 4 && r.features === 4 && r.answered === 10 && !!r.best && !!r.worst,
+          `${r.type} · ${r.typeName} · 축 ${r.axes.join('/')}`
+        );
+        check(
+          `[${T}] ${slug} 유형 카드·엠블럼 렌더`,
+          r.art >= 1 && r.typeCardName === r.typeName && r.shareUrl.includes(`/test/${slug}/`) && r.shareUrl.includes('r='),
+          r.shareUrl.slice(r.shareUrl.indexOf('/test'), r.shareUrl.indexOf('/test') + 46)
+        );
+        await checkCard(`psy-${slug}`, 1080, 1920, T);
+        await checkOverflow(`${T} ${slug} 결과`);
+        await downloadAndVerify(`psy-${slug}`, 1080, 1920, T);
+        if (slug === 'love') await shot(`${prefix}desktop-16-psycho-result`);
+        if (slug === 'sense') await shot(`${prefix}desktop-17-psycho-sense`);
+        results.push({ slug, name, ...r });
+      }
+
+      /* 친구 결과 링크 → 나도 테스트 → 비교 */
+      const mine = results[0];
+      await nav(mine.shareUrl);
+      await waitFor('window.__psycheReady === true', 15000, 'shared ready');
+      const shared = await evalJs(cdp, `({
+        stage: window.__psyche.stage,
+        banner: document.querySelector('#sharedBanner').textContent,
+        name: document.querySelector('#sharedName').textContent,
+        art: document.querySelectorAll('#sharedArt svg').length,
+        cta: !!document.querySelector('#sharedStartBtn'),
+      })`);
+      check(
+        `[${T}] 친구 결과 링크 복원 · ${shared.name}`,
+        shared.stage === 'shared' && shared.banner.includes(mine.name) && shared.art >= 1 && shared.cta,
+        shared.banner.slice(0, 46)
+      );
+      await shot(`${prefix}desktop-18-psycho-shared`);
+      await evalJs(cdp, `document.querySelector('#psyName2').value = '영희'; document.querySelector('#sharedStartBtn').click();`);
+      await waitFor('window.__psyche.stage === "quiz"', 10000, 'shared quiz');
+      for (let q = 0; q < 10; q += 1) {
+        await evalJs(cdp, `(() => { const o = document.querySelectorAll('#qOpts .q-opt'); o[${q % 2} % o.length].click(); })()`);
+        await sleep(230);
+      }
+      await waitFor('window.__psyche.stage === "result"', 15000, 'shared result');
+      await waitCard('psy-love');
+      const cmp = await evalJs(cdp, `({
+        compare: window.__psyche.compare,
+        box: document.querySelector('#compareBox').textContent.replace(/\\s+/g, ' ').trim(),
+        link: (document.querySelector('#compareInlineUrl') || {}).value || '',
+        banner: document.querySelector('#resultBanner').textContent,
+      })`);
+      check(
+        `[${T}] 친구와 비교 결과 · ${cmp.compare ? cmp.compare.score : '-'}%`,
+        !!cmp.compare && cmp.compare.score > 0 && cmp.compare.a === mine.type && !!cmp.compare.b && cmp.box.includes('%') && cmp.box.includes(mine.name),
+        cmp.box.slice(0, 60)
+      );
+      check(
+        `[${T}] 비교 링크(a·b) 생성`,
+        cmp.link.includes('a=') && cmp.link.includes('b=') && cmp.link.includes('an='),
+        cmp.link.slice(cmp.link.indexOf('?')).slice(0, 60)
+      );
+      const cardCmp = await evalJs(cdp, 'window.__card');
+      check(
+        `[${T}] 비교 결과 카드 1080×1920`,
+        cardCmp && cardCmp.ok && cardCmp.width === 1080 && cardCmp.height === 1920,
+        cardCmp ? `${cardCmp.app} · ${cardCmp.width}×${cardCmp.height}` : '카드 없음'
+      );
+      await checkOverflow(`${T} 비교 결과`);
+
+      await nav(cmp.link);
+      await waitFor('window.__psycheReady === true', 15000, 'compare ready');
+      await waitFor('window.__psyche.stage === "compare"', 12000, 'compare stage');
+      await waitCard('psy-love-compare');
+      const cview = await evalJs(cdp, `({
+        stage: window.__psyche.stage,
+        score: document.querySelector('.compare-hero__score').textContent,
+        title: document.querySelector('.compare-hero__title').textContent.replace(/\\s+/g, ' ').trim(),
+        duo: document.querySelectorAll('#compareDuo .duo__card').length,
+        rows: document.querySelectorAll('#compareReport .report__item').length,
+        art: document.querySelectorAll('#compareDuo svg').length,
+        url: document.querySelector('#compareUrl').value,
+      })`);
+      check(
+        `[${T}] 비교 화면 복원 (${cview.title})`,
+        cview.stage === 'compare' && cview.duo === 2 && cview.rows === 3 && cview.art >= 2 && /\d+/.test(cview.score),
+        `${cview.score.replace(/\s+/g, '')} · 카드 ${cview.duo} · 설명 ${cview.rows}`
+      );
+      await checkCard('psy-love-compare', 1080, 1920, T);
+      await checkOverflow(`${T} 비교 화면`);
+      const known = new Map(listDownloads().map((it) => [it.f, it.m]));
+      await evalJs(cdp, `document.querySelector('#savePngCompare').click()`);
+      const t0 = Date.now();
+      let cmpFile = null;
+      while (Date.now() - t0 < 20000 && !cmpFile) {
+        const fresh = listDownloads().filter((it) => {
+          const prev = known.get(it.f);
+          return prev === undefined || Math.abs(prev - it.m) > 1;
+        });
+        if (fresh.length) {
+          const pick = fresh.sort((a, b) => b.m - a.m)[0];
+          const file = path.join(DOWNLOADS, pick.f);
+          const info = pngSize(file);
+          if (fs.statSync(file).size > 1000) cmpFile = { file, info, size: fs.statSync(file).size };
+        }
+        if (!cmpFile) await sleep(250);
+      }
+      if (cmpFile) report.downloads.push(cmpFile.file);
+      check(
+        `[${T}] 궁합 카드 PNG 실제 다운로드`,
+        !!cmpFile && cmpFile.info && cmpFile.info.width === 1080 && cmpFile.info.height === 1920,
+        cmpFile ? `${path.basename(cmpFile.file)} · ${cmpFile.size} bytes · ${cmpFile.info.width}×${cmpFile.info.height}` : '파일 없음'
+      );
+      await shot(`${prefix}desktop-19-psycho-compare`);
+    }
+
+    async function psychoMobile(T) {
+      await dataIntegrity(T);
+      for (const [slug, name] of PSYCHO) {
+        const r = await playPsycho(slug, name, [1, 0, 2]);
+        await waitCard(`psy-${slug}`);
+        check(`[${T}] ${slug} 완주 · ${r.typeName}`, r.stage === 'result' && r.gauges === 4 && r.features === 4, `축 ${r.axes.join('/')}`);
+        await checkCard(`psy-${slug}`, 1080, 1920, T);
+        await checkOverflow(`${T} ${slug} 결과`);
+        await downloadAndVerify(`psy-${slug}`, 1080, 1920, T);
+        if (slug === 'chat') await shot(`${prefix}mobile-13-psycho-result`);
+        if (slug === 'survival') await shot(`${prefix}mobile-14-psycho-survival`);
+      }
+      const link = await evalJs(cdp, `(async () => { document.querySelector('#copyCompare').click(); await new Promise((r) => setTimeout(r, 200)); return window.__lastShareUrl; })()`);
+      check(`[${T}] 비교 링크 복사 동작`, link.includes('a=') && link.includes('b='), link.slice(link.indexOf('?')));
     }
 
     /* ================= 데스크톱 ================= */
@@ -896,16 +1166,58 @@ async function main() {
         rows: document.querySelectorAll('#dashList .recent__item').length,
         trophyChips: document.querySelectorAll('#trophyChips .chip.is-on').length,
         recent: document.querySelectorAll('.recent__item[data-recent]').length,
+        psycheShelf: document.querySelectorAll('#psyShelf .psy-shelf__item').length,
+        psycheCount: window.__hub.psyche,
+        trophySlots: document.querySelectorAll('#trophyChips .chip').length,
       }))()`);
       check(
-        `[${T}] 허브 내 기록 대시보드 · 트로피 ${dash.trophies}/7`,
-        dash.bests >= 6 && dash.rows >= 6 && dash.trophyChips === dash.trophies,
+        `[${T}] 허브 내 기록 대시보드 · 트로피 ${dash.trophies}/9`,
+        dash.bests >= 6 && dash.rows >= 6 && dash.trophyChips === dash.trophies && dash.trophySlots === 9 && dash.trophies >= 3,
         `최고기록 ${dash.bests}개 · 최근결과 ${dash.recent}개`
       );
+      if (dash.psycheShelf > 0) {
+        check(
+          `[${T}] 심리테스트 결과 보관함 ${dash.psycheShelf}종`,
+          dash.psycheShelf >= 7 && dash.psycheCount >= 7,
+          `보관함 ${dash.psycheShelf} / __hub.psyche ${dash.psycheCount}`
+        );
+      }
       await checkOverflow(`${T} 허브 최종`);
       await evalJs(cdp, `document.getElementById('dashTitle').scrollIntoView({ block: 'start' })`);
       await sleep(400);
       await shot(`${prefix}desktop-15-hub-trophies`);
+    }
+
+    /* ================= 심리테스트 전용 런 ================= */
+    async function psychoRun(T) {
+      viewPrefix = `${prefix}desktop`;
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: 1920, height: 1200, deviceScaleFactor: 1, mobile: false, screenWidth: 1920, screenHeight: 1200,
+      });
+      await hubChecks(T);
+      await checkOverflow(`${T} 허브`);
+      await psychoDesktop(T);
+      await nav(`${base}/`);
+      await waitFor('window.__vpReady === true', 15000, 'psy hub final');
+      const dash = await evalJs(cdp, `({
+        shelves: document.querySelectorAll('#psyShelf .psy-shelf__item').length,
+        psyche: window.__hub.psyche,
+        trophies: window.__hub.trophies,
+        slots: document.querySelectorAll('#trophyChips .chip').length,
+        on: document.querySelectorAll('#trophyChips .chip.is-on').length,
+      })`);
+      check(
+        `[${T}] 심리테스트 보관함 ${dash.shelves}종 · 트로피 ${dash.trophies}/9`,
+        dash.shelves >= 7 && dash.psyche >= 7 && dash.slots === 9 && dash.trophies >= 2 && dash.on === dash.trophies,
+        `보관함 ${dash.shelves} · 트로피 ${dash.trophies}/${dash.slots}`
+      );
+      await checkOverflow(`${T} 허브 최종`);
+      await evalJs(cdp, `document.getElementById('psyBoxTitle').scrollIntoView({ block: 'start' })`);
+      await sleep(450);
+      await shot(`${prefix}desktop-20-hub-psyche-shelf`);
+      await evalJs(cdp, `window.scrollTo(0, 0)`);
+      await sleep(350);
+      await shot(`${prefix}desktop-21-hub-top`);
     }
 
     /* ================= 모바일 ================= */
@@ -1082,12 +1394,27 @@ async function main() {
       await nav(`${base}/`);
       await waitFor('window.__vpReady === true', 15000, 'hub m final');
       const trophies = await evalJs(cdp, 'window.__hub.trophies');
-      check(`[${T}] 허브 트로피 표시`, trophies >= 3, `${trophies}/7`);
+      check(`[${T}] 허브 트로피 표시`, trophies >= 3, `${trophies}/9`);
       await shot(`${prefix}mobile-12-hub-trophies`);
+
+      /* ---------- 🔮 신규 심리테스트 7종 (모바일) ---------- */
+      await psychoMobile(T);
+      await nav(`${base}/`);
+      await waitFor('window.__vpReady === true', 15000, 'hub m final2');
+      const mShelves = await evalJs(cdp, 'document.querySelectorAll("#psyShelf .psy-shelf__item").length');
+      check(`[${T}] 허브 보관함 ${mShelves}종`, mShelves >= 7, `${mShelves}`);
+      await evalJs(cdp, `document.getElementById('psyBoxTitle').scrollIntoView({ block: 'start' })`);
+      await sleep(400);
+      await shot(`${prefix}mobile-15-hub-psyche-shelf`);
+      await checkOverflow(`${T} 허브 최종`);
     }
 
-    if (ONLY !== 'mobile') await desktop();
-    if (ONLY !== 'desktop') await mobile();
+    if (ONLY === 'psycho') {
+      await psychoRun('데스크톱');
+    } else {
+      if (ONLY !== 'mobile') await desktop();
+      if (ONLY !== 'desktop') await mobile();
+    }
 
     const realErrors = report.consoleErrors.filter(
       (e) => !/favicon|Failed to load resource: the server responded with a status of 404/i.test(e.text)
@@ -1098,7 +1425,7 @@ async function main() {
       await evalJs(cdp, '(window.__cardErrors || 0) === 0'),
       `__cardErrors=${await evalJs(cdp, 'window.__cardErrors || 0')}`
     );
-    const minDownloads = ONLY === 'desktop' ? 12 : ONLY === 'mobile' ? 11 : 22;
+    const minDownloads = ONLY === 'desktop' ? 12 : ONLY === 'mobile' ? 18 : ONLY === 'psycho' ? 8 : 38;
     check(`PNG 실제 다운로드 ${report.downloads.length}건`, report.downloads.length >= minDownloads, `${report.downloads.length}개 파일 (기준 ${minDownloads})`);
 
     report.chromeVersion = version.Browser;
